@@ -244,6 +244,104 @@ GitHub 网页 **Add file → Upload files** 也能上传，但：
    - `SHA256SUMS.txt`
 6. 回 [PUBLISH_CHECKLIST.md](../PUBLISH_CHECKLIST.md) 继续申请 SignPath。
 
+## 推送报错：Connection was reset / Recv failure
+
+这是 **GitHub 网络连接被重置**，不是代码或提交问题。
+
+本地 commit 还在，**不要点 Undo，也不要删仓库**。仓库一般已经创建成功但为空：
+
+```text
+https://github.com/<你>/dun-dun
+```
+
+### 方案 1：代理（有 VPN/Clash 时最简单）
+
+1. 启动代理工具（Clash/V2Ray 等）；
+2. 打开 **系统代理** 或 **TUN 模式**；
+3. 完全退出并重开 GitHub Desktop；
+4. 点右上角 **Publish branch** 重试。
+
+GitHub Desktop 一般跟随系统代理；如果仍失败，确认代理端口和规则允许 `github.com`。
+
+### 方案 2：SSH over 443（无代理时可试）
+
+GitHub 的 HTTPS `github.com:443` 在部分网络会被重置，但 `ssh.github.com:443` 通常可用。
+
+#### 1. 生成 SSH key
+
+Windows 自带 OpenSSH，打开 PowerShell：
+
+```powershell
+ssh-keygen -t ed25519 -C "你的邮箱"
+```
+
+一路回车即可（可设置 passphrase）。会生成：
+
+```text
+C:\Users\<you>\.ssh\id_ed25519
+C:\Users\<you>\.ssh\id_ed25519.pub
+```
+
+#### 2. 把公钥加到 GitHub
+
+```powershell
+Get-Content "$env:USERPROFILE\.ssh\id_ed25519.pub" | Set-Clipboard
+```
+
+GitHub 网页：
+
+```text
+Settings → SSH and GPG keys → New SSH key
+```
+
+粘贴，保存。
+
+#### 3. 让 SSH 走 443 端口
+
+编辑（没有就新建）：
+
+```powershell
+notepad "$env:USERPROFILE\.ssh\config"
+```
+
+写入：
+
+```text
+Host github.com
+  HostName ssh.github.com
+  Port 443
+  User git
+```
+
+#### 4. 测试
+
+```powershell
+ssh -o StrictHostKeyChecking=accept-new -T git@github.com
+```
+
+看到类似：
+
+```text
+Hi <你的用户名>! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+说明成功。
+
+#### 5. 把 remote 改成 SSH 并推送
+
+用 GitHub Desktop 自带的 Git（不用另装）：
+
+```powershell
+$git = Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop" -Recurse -Filter git.exe |
+  Where-Object { $_.FullName -like '*\cmd\git.exe' } |
+  Select-Object -First 1
+
+& $git.FullName -C "F:\30_微信QQ文件整理工具" remote set-url origin git@github.com:<你的用户名>/dun-dun.git
+& $git.FullName -C "F:\30_微信QQ文件整理工具" push -u origin main
+```
+
+推送成功后，GitHub Desktop 会显示 `Fetch origin`，仓库文件页也会出现源码。
+
 ## 常见错误
 
 | 现象 | 处理 |
