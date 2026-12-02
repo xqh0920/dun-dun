@@ -5,7 +5,7 @@
 .DESCRIPTION
   - 无 Qt 依赖；只使用 Win32 + BCrypt(SHA-256) + std::filesystem
   - 输出 dups / space 两种命令，CSV 在 build 目录
-  - 需要 w64devkit: C:\Users\18950\w64devkit\w64devkit\bin
+  - 需要 w64devkit（或设置 DUN_GPP 指向 g++.exe）
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\build-dunscan.ps1
@@ -15,7 +15,13 @@ param()
 
 $ErrorActionPreference = 'Stop'
 
-$gpp = if ($env:DUN_GPP) { $env:DUN_GPP } else { 'C:\Users\18950\w64devkit\w64devkit\bin\g++.exe' }
+$gpp = if ($env:DUN_GPP) {
+    $env:DUN_GPP
+} else {
+    $cmd = Get-Command g++.exe -ErrorAction SilentlyContinue
+    if ($cmd) { $cmd.Source }
+    else { Join-Path $env:USERPROFILE 'w64devkit\w64devkit\bin\g++.exe' }
+}
 if (-not (Test-Path -LiteralPath $gpp)) {
     throw "找不到 g++: $gpp（先安装 w64devkit）"
 }

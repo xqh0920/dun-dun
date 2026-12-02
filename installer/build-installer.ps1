@@ -12,7 +12,14 @@ $ErrorActionPreference = 'Stop'
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
-$makensis = if ($env:MAKENSIS) { $env:MAKENSIS } else { 'C:\Users\18950\nsis-3.11\nsis-3.11\makensis.exe' }
+$makensis = if ($env:MAKENSIS) {
+    $env:MAKENSIS
+} else {
+    $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+    if ($cmd) { $cmd.Source }
+    elseif (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe') { 'C:\Program Files (x86)\NSIS\makensis.exe' }
+    else { 'C:\Program Files\NSIS\makensis.exe' }
+}
 $dist = Join-Path $root 'skeleton-widgets\dist'
 $release = Join-Path $root 'release'
 

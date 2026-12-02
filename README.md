@@ -272,13 +272,13 @@ powershell -ExecutionPolicy Bypass -File .\tools\New-CleanupPlan.ps1
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-- Committers and reviewers: project owner (GitHub: `@YOUR_GITHUB_HANDLE`)
-- Approvers: project owner (GitHub: `@YOUR_GITHUB_HANDLE`)
+- Committers and reviewers: project owner (GitHub: `@xqh0920`)
+- Approvers: project owner (GitHub: `@xqh0920`)
 - Privacy: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [PRIVACY.md](PRIVACY.md).
 - Signed artifacts (after approval): `DunDun.exe`, `dunscan.exe`, `DunDun-Setup-<version>.exe`.
 - Policy details: [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) · Application guide: [docs/14-SignPath申请.md](docs/14-SignPath申请.md)
 
-> 申请前必须把 `@YOUR_GITHUB_HANDLE` 换成真实 GitHub 用户名，并把项目公开到 GitHub。
+> 仓库已公开，签名政策中的 GitHub 用户名已填写为 `@xqh0920`。
 
 ---
 

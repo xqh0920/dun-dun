@@ -4,8 +4,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## Team roles
 
-- Committers and reviewers: the project owner (GitHub: `@YOUR_GITHUB_HANDLE`)
-- Approvers: the project owner (GitHub: `@YOUR_GITHUB_HANDLE`)
+- Committers and reviewers: the project owner (GitHub: `@xqh0920`)
+- Approvers: the project owner (GitHub: `@xqh0920`)
 
 > Solo project: roles may be held by the same person. Every release still requires explicit manual approval in SignPath.
 
