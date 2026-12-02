@@ -1,0 +1,36 @@
+# Build outputs
+build/
+out/
+.vs/
+CMakeUserPresets.json
+prototype/bin/
+skeleton-widgets/build/
+skeleton-widgets/dist/
+skeleton-widgets/*.png
+release/
+public/
+
+# Local logs / tool caches
+*.log
+aqtinstall.log
+build-dunscan-last.log
+
+# IDE
+*.user
+*.suo
+.idea/
+
+# Reports and local indexes (may contain personal paths)
+reports/
+dunscan-cache.db*
+index.db
+index.db-*
+quarantine/
+certs/
+*.dunbak
+*.dunlink.tmp
+
+# Temporary/OS files
+Thumbs.db
+desktop.ini
+.tmp-*/

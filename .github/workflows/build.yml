@@ -1,0 +1,55 @@
+name: build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6.5.3 (MinGW)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.5.3'
+          arch: 'win64_mingw'
+          cache: true
+
+      - name: Install MinGW + NSIS
+        shell: pwsh
+        run: |
+          choco install mingw nsis -y --no-progress
+          $gxx = (Get-Command g++.exe).Source
+          $mingw = Split-Path $gxx
+          "DUN_GPP=$gxx" >> $env:GITHUB_ENV
+          "DUN_MINGW_BIN=$mingw" >> $env:GITHUB_ENV
+          "QT_BIN=$env:QT_ROOT_DIR\bin" >> $env:GITHUB_ENV
+          "QT_QMAKE=$env:QT_ROOT_DIR\bin\qmake.exe" >> $env:GITHUB_ENV
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          "MAKENSIS=$nsis" >> $env:GITHUB_ENV
+
+      - name: Build dunscan
+        shell: pwsh
+        run: .\build-dunscan.ps1
+
+      - name: Build app
+        shell: pwsh
+        run: .\skeleton-widgets\build.ps1
+
+      - name: Build installer
+        shell: pwsh
+        run: .\installer\build-installer.ps1
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DunDun-0.1-windows
+          path: |
+            release/DunDun-Setup-0.1.exe
+            release/DunDun-0.1-portable.zip
+            release/SHA256SUMS.txt
+          if-no-files-found: error
