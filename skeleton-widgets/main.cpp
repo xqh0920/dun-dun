@@ -1353,7 +1353,7 @@ private:
         menu->addSeparator();
         QAction *settingsAct = menu->addAction(QStringLiteral("设置…"));
         connect(settingsAct, &QAction::triggered, this, [this]() {
-            SettingsDialog dlg(this);
+            SettingsDialog dlg(nullptr);
             if (dlg.exec() == QDialog::Accepted) {
                 if (m_quickSearch) m_quickSearch->reloadTheme();
                 emit settingsChanged();
@@ -1619,7 +1619,7 @@ int main(int argc, char *argv[])
         });
     } else if (QCoreApplication::arguments().contains(QStringLiteral("--open-settings"))) {
         QTimer::singleShot(300, &pet, [&pet]() {
-            SettingsDialog dlg(&pet);
+            SettingsDialog dlg(nullptr);
             dlg.exec();
         });
     }
