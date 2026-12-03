@@ -40,6 +40,12 @@ try {
     $zip = Join-Path $release 'DunDun-0.1-portable.zip'
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $zip -CompressionLevel Optimal
+
+    $lines = Get-ChildItem $release -File -Filter 'DunDun-*' | Sort-Object Name | ForEach-Object {
+        $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
+        "$hash  $($_.Name)"
+    }
+    Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Value $lines -Encoding ASCII
 }
 finally {
     Pop-Location
