@@ -211,6 +211,25 @@ public:
 
     void runActivity(const QString &name) { triggerActivity(name); }
 
+    void showSettings()
+    {
+        if (m_settingsDlg) {
+            m_settingsDlg->raise();
+            m_settingsDlg->activateWindow();
+            return;
+        }
+        auto *dlg = new SettingsDialog(nullptr);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        m_settingsDlg = dlg;
+        connect(dlg, &QDialog::accepted, this, [this]() {
+            if (m_quickSearch) m_quickSearch->reloadTheme();
+            emit settingsChanged();
+        });
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
+    }
+
     void startVisionCapture()
     {
         if (!QSettings().value(QStringLiteral("vision/enabled"), false).toBool()) {
@@ -1352,13 +1371,7 @@ private:
 
         menu->addSeparator();
         QAction *settingsAct = menu->addAction(QStringLiteral("设置…"));
-        connect(settingsAct, &QAction::triggered, this, [this]() {
-            SettingsDialog dlg(nullptr);
-            if (dlg.exec() == QDialog::Accepted) {
-                if (m_quickSearch) m_quickSearch->reloadTheme();
-                emit settingsChanged();
-            }
-        });
+        connect(settingsAct, &QAction::triggered, this, [this]() { showSettings(); });
         QAction *quitAct = menu->addAction(QStringLiteral("退出"));
         connect(quitAct, &QAction::triggered, qApp, &QApplication::quit);
     }
@@ -1446,6 +1459,7 @@ private:
     bool m_dragMoved = false;
     QSystemTrayIcon *m_tray = nullptr;
     QPointer<QuickSearch> m_quickSearch;
+    QPointer<SettingsDialog> m_settingsDlg;
     QPointer<ScreenCaptureOverlay> m_capture;
     bool m_dragging = false;
     bool m_blink = false;
@@ -1618,10 +1632,7 @@ int main(int argc, char *argv[])
             dlg.exec();
         });
     } else if (QCoreApplication::arguments().contains(QStringLiteral("--open-settings"))) {
-        QTimer::singleShot(300, &pet, [&pet]() {
-            SettingsDialog dlg(nullptr);
-            dlg.exec();
-        });
+        QTimer::singleShot(300, &pet, [&pet]() { pet.showSettings(); });
     }
 
     return app.exec();
