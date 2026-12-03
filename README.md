@@ -8,6 +8,25 @@
 ![DunDun 演示](docs/screenshots/demo.gif)
 
 - 状态：**C++/Qt Widgets 桌宠（预渲染 3D 精灵）+ C++ CLI 扫描器 + NSIS 安装包/便携包已完成；扫描/全目录搜索/列表/缩略图/“只看真实重复”/拖到微信松手搜索已接**；PowerShell/C# 原型仍保留作对照。
+## 本地运行
+
+不要用 `Win+R` 运行 `.ps1`，Windows 会把它当文件路径。
+
+双击：
+
+```text
+run-dev.bat            构建并启动
+run-dev-settings.bat   打开设置
+run-dev-search.bat     打开快速搜索
+```
+
+或者在 PowerShell 里：
+
+```powershell
+Set-Location -LiteralPath 'F:\30_微信QQ文件整理工具'
+.\dev.ps1
+```
+
 - 桌宠截图：![Comi 桌宠](docs/screenshots/pet.png)；角色是 **Comi（可米）**，来自 [IvenKooLab/desktop-pet](https://github.com/IvenKooLab/desktop-pet)（MIT，非官方集成）；会随机散步/跑步（Comi 原生 8 帧方向动画）、跳舞、游泳、打盹、淘气、张望、伸懒腰、转圈；右键互动菜单已接入 Comi 全部动作（日常/情绪/工作/节日）；键盘输入时显示迷你键盘、爪子敲击和键帽动画（不读取内容）。单击打开菜单；拖到屏幕左/右边缘会吸附隐藏，只留一小条，鼠标移上去再滑出；可开启跟随鼠标、系统空闲时睡觉。
 
 ---
