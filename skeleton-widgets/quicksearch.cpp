@@ -252,6 +252,11 @@ QuickSearch::QuickSearch(QWidget *parent)
 
     auto *icon = new QLabel(QStringLiteral("⌕"), m_barFrame);
     icon->setFixedWidth(22);
+    m_contextLabel = new QLabel(m_barFrame);
+    m_contextLabel->setObjectName(QStringLiteral("contextBadge"));
+    m_contextLabel->setCursor(Qt::PointingHandCursor);
+    m_contextLabel->setToolTip(QStringLiteral("当前拖入的聊天窗口"));
+    m_contextLabel->hide();
     m_edit = new QLineEdit(m_barFrame);
     m_edit->setPlaceholderText(QStringLiteral("搜索文件 / 图片 / 文件夹…"));
     m_edit->setClearButtonEnabled(true);
@@ -309,6 +314,7 @@ QuickSearch::QuickSearch(QWidget *parent)
 
     barLayout->addWidget(m_dragGrip);
     barLayout->addWidget(icon);
+    barLayout->addWidget(m_contextLabel);
     barLayout->addWidget(m_edit, 1);
     barLayout->addWidget(m_historyButton);
     barLayout->addWidget(m_filterButton);
@@ -394,6 +400,19 @@ void QuickSearch::reloadTheme()
 {
     m_theme = QSettings().value(QStringLiteral("quicksearch/theme"), QStringLiteral("dark")).toString();
     applyTheme();
+}
+
+void QuickSearch::setContext(const QString &context)
+{
+    m_context = context.trimmed();
+    if (m_context.isEmpty()) {
+        m_contextLabel->hide();
+        m_edit->setPlaceholderText(QStringLiteral("搜索文件 / 图片 / 文件夹…"));
+    } else {
+        m_contextLabel->setText(m_context);
+        m_contextLabel->show();
+        m_edit->setPlaceholderText(QStringLiteral("在当前聊天中搜索文件…"));
+    }
 }
 
 QStringList QuickSearch::filterExtensions() const
@@ -628,7 +647,9 @@ void QuickSearch::applyTheme()
         "QToolButton { border: none; color: %5; font-size: 15px; }"
         "QToolButton:hover { color: %4; }"
         "QToolButton#filterButton { color: %6; font-size: 11px; padding: 0 4px; }"
-        "QToolButton#historyButton { color: %6; font-size: 13px; }")
+        "QToolButton#historyButton { color: %6; font-size: 13px; }"
+        "QLabel#contextBadge { color: %3; font-size: 11px; background: %2;"
+        " border-radius: 8px; padding: 2px 7px; }")
         .arg(barBg, border, accent, text, close, sub));
 
     m_dragGrip->setStyleSheet(

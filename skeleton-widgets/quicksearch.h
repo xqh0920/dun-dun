@@ -23,6 +23,7 @@ class QuickSearch : public QWidget
 public:
     explicit QuickSearch(QWidget *parent = nullptr);
     ~QuickSearch() override;
+    void setContext(const QString &context);
     void focusInput();
     void reloadTheme();
 
@@ -58,6 +59,7 @@ private:
 
     sqlite3 *m_db = nullptr;
     QFrame *m_barFrame = nullptr;
+    QLabel *m_contextLabel = nullptr;
     QLineEdit *m_edit = nullptr;
     QLabel *m_count = nullptr;
     QToolButton *m_historyButton = nullptr;
@@ -72,6 +74,7 @@ private:
     QStyledItemDelegate *m_delegate = nullptr;
     QTimer *m_debounce = nullptr;
     QString m_theme;
+    QString m_context;
     QPoint m_dragStart;
     QString m_dragPath;
     QLabel *m_dragGrip = nullptr;

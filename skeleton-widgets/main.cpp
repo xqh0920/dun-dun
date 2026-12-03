@@ -250,11 +250,12 @@ public:
                 });
     }
 
-    void showQuickSearch()
+    void showQuickSearch(const QString &context = QString())
     {
         if (!m_quickSearch) {
             m_quickSearch = new QuickSearch(nullptr);
         }
+        m_quickSearch->setContext(context);
         m_quickSearch->focusInput();
     }
 
@@ -682,8 +683,7 @@ protected:
             raise();
 
             if (!chat.isEmpty()) {
-                SearchDialog dlg(this, chat);
-                dlg.exec();
+                showQuickSearch(chat);
             } else {
                 const QRect area = availableArea();
                 if (frameGeometry().left() <= area.left() + 24) {
