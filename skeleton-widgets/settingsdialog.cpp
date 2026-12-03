@@ -159,8 +159,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     connect(m_aiKey, &QLineEdit::textChanged, this, [this]() { m_aiKeyClear = false; });
     auto *clearKey = new QPushButton(QStringLiteral("清除 Key"), this);
     connect(clearKey, &QPushButton::clicked, this, [this]() {
-        m_aiKeyClear = true;
         m_aiKey->clear();
+        m_aiKeyClear = true;
         m_aiKeyStatus->setText(QStringLiteral("保存设置后清除 API Key"));
     });
     auto *keyRow = new QHBoxLayout;
