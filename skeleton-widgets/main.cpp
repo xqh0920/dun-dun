@@ -26,6 +26,7 @@
 #include <QIcon>
 #include <QFont>
 #include <QFontMetrics>
+#include <QHash>
 #include <QtMath>
 
 #include <functional>
@@ -198,6 +199,8 @@ public:
         QTimer::singleShot(2400, this, &PetWindow::checkIndexReminder);
     }
 
+    void runActivity(const QString &name) { triggerActivity(name); }
+
     void showQuickSearch()
     {
         if (!m_quickSearch) {
@@ -330,7 +333,8 @@ protected:
         p.rotate(m_tilt);
         p.scale(m_breath * m_scale, m_breath * m_scale);
         p.translate(-width() / 2.0, -height() / 2.0 + m_bob);
-        if (m_facingLeft) {
+        const bool directional = (m_mood == Walk || m_mood == Run);
+        if (m_facingLeft && !directional) {
             p.translate(width(), 0);
             p.scale(-1, 1);
         }
@@ -341,7 +345,8 @@ protected:
             p.setBrush(QColor(0, 0, 0, 45));
             p.drawEllipse(QRectF(62, 210, 116, 16));
 
-            const QPixmap &pix = m_frames.at(m_frame % m_frames.size());
+            const QVector<QPixmap> &frames = framesForMood();
+            const QPixmap &pix = frames.at(m_animFrame % frames.size());
             const QPixmap scaled = pix.scaled(QSize(216, 216),
                                               Qt::KeepAspectRatio,
                                               Qt::SmoothTransformation);
@@ -646,9 +651,12 @@ private slots:
     void tick()
     {
         m_tick++;
-        if (!m_frames.isEmpty()) {
-            m_frame = (m_frame + 1) % m_frames.size();
-        }
+        int every = 1;
+        if (m_mood == Idle) every = 2;
+        else if (m_mood == Dance) every = 2;
+        else if (m_mood == Swim) every = 3;
+        else if (m_mood == Sleep) every = 5;
+        if (m_tick % every == 0) ++m_animFrame;
         m_breath = 1.0 + 0.018 * qSin(m_tick / 11.0);
         m_blink = (m_tick % 38) < 3;
         if (!m_dragging) updateBehavior();
@@ -723,6 +731,7 @@ private slots:
     void goIdle()
     {
         m_mood = Idle;
+        m_animFrame = 0;
         m_bob = 0;
         m_tilt = 0;
         m_scale = 1.0;
@@ -733,12 +742,14 @@ private slots:
     void chooseActivity()
     {
         const int r = QRandomGenerator::global()->bounded(100);
-        if (r < 34) startWalk(4, 240);
-        else if (r < 48) startWalk(8, 180);       // 跑步
-        else if (r < 61) startDance();
-        else if (r < 71) startSwim();
-        else if (r < 84) startSleep();
-        else if (r < 92) startLook();
+        if (r < 30) startWalk(4, 240);
+        else if (r < 42) startWalk(8, 180);       // 跑步
+        else if (r < 54) startDance();
+        else if (r < 64) startSwim();
+        else if (r < 76) startSleep();
+        else if (r < 83) startLook();
+        else if (r < 90) startStretch();
+        else if (r < 95) startSpin();
         else startMischief();
     }
 
@@ -755,6 +766,7 @@ private slots:
         m_facingLeft = m_target.x() < x();
         m_walkSpeed = speed;
         m_mood = (speed > 4) ? Run : Walk;
+        m_animFrame = 0;
         m_actionTicks = ticks;
         m_showBubble = false;
     }
@@ -762,6 +774,7 @@ private slots:
     void startDance()
     {
         m_mood = Dance;
+        m_animFrame = 0;
         m_actionTicks = 55 + QRandomGenerator::global()->bounded(35);
         m_showBubble = false;
     }
@@ -769,6 +782,7 @@ private slots:
     void startSwim()
     {
         m_mood = Swim;
+        m_animFrame = 0;
         m_actionTicks = 75 + QRandomGenerator::global()->bounded(45);
         m_showBubble = false;
     }
@@ -776,6 +790,7 @@ private slots:
     void startSleep()
     {
         m_mood = Sleep;
+        m_animFrame = 0;
         m_actionTicks = 110 + QRandomGenerator::global()->bounded(100);
         m_showBubble = false;
     }
@@ -783,6 +798,7 @@ private slots:
     void startMischief()
     {
         m_mood = Mischief;
+        m_animFrame = 0;
         m_actionTicks = 30;
         m_showBubble = false;
     }
@@ -790,6 +806,7 @@ private slots:
     void startLook()
     {
         m_mood = Look;
+        m_animFrame = 0;
         m_facingLeft = !m_facingLeft;
         m_actionTicks = 18;
         m_bob = 0;
@@ -797,10 +814,27 @@ private slots:
         m_scale = 1.0;
     }
 
+    void startStretch()
+    {
+        m_mood = Stretch;
+        m_animFrame = 0;
+        m_actionTicks = 28;
+        m_showBubble = false;
+    }
+
+    void startSpin()
+    {
+        m_mood = Spin;
+        m_animFrame = 0;
+        m_actionTicks = 24;
+        m_showBubble = false;
+    }
+
     void onUserTyping()
     {
         if (m_dragging || !m_keyboardReact) return;
         m_mood = Typing;
+        m_animFrame = 0;
         m_actionTicks = 22;
         m_tilt = 0;
         m_scale = 1.0;
@@ -816,8 +850,11 @@ private slots:
         else if (name == QStringLiteral("swim")) startSwim();
         else if (name == QStringLiteral("sleep")) startSleep();
         else if (name == QStringLiteral("mischief")) startMischief();
+        else if (name == QStringLiteral("stretch")) startStretch();
+        else if (name == QStringLiteral("spin")) startSpin();
         else if (name == QStringLiteral("cover")) {
             m_mood = CoverEyes;
+            m_animFrame = 0;
             m_actionTicks = 40;
             m_tilt = 0;
             m_scale = 1.0;
@@ -858,8 +895,8 @@ private slots:
             m_facingLeft = dx < 0;
             move(x() + qBound(-m_walkSpeed, dx, m_walkSpeed),
                  y() + qBound(-3, dy, 3));
-            m_bob = (m_walkSpeed > 4 ? 3.0 : 2.0) * qSin(m_tick / 2.0);
-            m_tilt = dx < 0 ? -4.0 : 4.0;
+            m_bob = 0;
+            m_tilt = 0;
             m_scale = 1.0;
             return;
         }
@@ -896,6 +933,22 @@ private slots:
             return;
         }
 
+        if (m_mood == Stretch) {
+            m_bob = 0;
+            m_tilt = qSin(m_tick / 4.0) * 3.0;
+            m_scale = 1.0 + 0.03 * qAbs(qSin(m_tick / 4.0));
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == Spin) {
+            m_bob = -qAbs(qSin(m_tick / 2.0)) * 4.0;
+            m_tilt = qSin(m_tick / 5.0) * 4.0;
+            m_scale = 1.0;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
         if (m_mood == Typing) {
             m_tilt = qSin(m_tick / 3.0) * 1.2;
             m_bob = -1.5 + qSin(m_tick / 3.0) * 1.0;
@@ -920,6 +973,52 @@ private slots:
         }
     }
 
+    const QVector<QPixmap> &framesForMood() const
+    {
+        QString key;
+        switch (m_mood) {
+        case Walk:
+        case Run:
+            key = m_facingLeft ? QStringLiteral("walk_l") : QStringLiteral("walk_r");
+            break;
+        case Dance:
+            key = QStringLiteral("dance");
+            break;
+        case Swim:
+            key = QStringLiteral("waiting");
+            break;
+        case Sleep:
+            key = QStringLiteral("doze");
+            break;
+        case Mischief:
+            key = QStringLiteral("jump");
+            break;
+        case Typing:
+            key = QStringLiteral("work");
+            break;
+        case CoverEyes:
+            key = QStringLiteral("waiting");
+            break;
+        case Look:
+            key = QStringLiteral("look");
+            break;
+        case Stretch:
+            key = QStringLiteral("stretch");
+            break;
+        case Spin:
+            key = QStringLiteral("look");
+            break;
+        case Idle:
+        default:
+            break;
+        }
+        if (!key.isEmpty()) {
+            auto it = m_clips.constFind(key);
+            if (it != m_clips.constEnd() && !it.value().isEmpty()) return it.value();
+        }
+        return m_frames;
+    }
+
     void loadFrames()
     {
         const QString appDir = QCoreApplication::applicationDirPath();
@@ -940,11 +1039,38 @@ private slots:
                 QPixmap pix(file);
                 if (!pix.isNull()) frames.push_back(pix);
             }
-            if (!frames.isEmpty()) {
-                m_frames = frames;
-                m_frame = 0;
-                return;
-            }
+            if (frames.isEmpty()) continue;
+
+            m_frames = frames;
+            m_frame = 0;
+            m_animFrame = 0;
+
+            auto loadClip = [&](const QString &key, const QString &prefix, int count) {
+                QVector<QPixmap> clip;
+                for (int i = 0; i < count; ++i) {
+                    const QString file = dir.filePath(
+                        QStringLiteral("%1_%2.png").arg(prefix).arg(i));
+                    QPixmap pix(file);
+                    if (!pix.isNull()) clip.push_back(pix);
+                }
+                if (!clip.isEmpty()) m_clips.insert(key, clip);
+            };
+            loadClip(QStringLiteral("walk_r"), QStringLiteral("right"), 8);
+            loadClip(QStringLiteral("walk_l"), QStringLiteral("left"), 8);
+            loadClip(QStringLiteral("wave"), QStringLiteral("wave"), 4);
+            loadClip(QStringLiteral("jump"), QStringLiteral("jump"), 5);
+            loadClip(QStringLiteral("doze"), QStringLiteral("doze"), 4);
+            loadClip(QStringLiteral("work"), QStringLiteral("work"), 6);
+            loadClip(QStringLiteral("look"), QStringLiteral("look"), 16);
+            loadClip(QStringLiteral("waiting"), QStringLiteral("waiting"), 6);
+            loadClip(QStringLiteral("stretch"), QStringLiteral("stretch"), 4);
+
+            QVector<QPixmap> dance;
+            if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
+            if (m_clips.contains(QStringLiteral("jump"))) dance += m_clips.value(QStringLiteral("jump"));
+            if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
+            if (!dance.isEmpty()) m_clips.insert(QStringLiteral("dance"), dance);
+            return;
         }
     }
 
@@ -1000,6 +1126,8 @@ private:
         addFun(QStringLiteral("游泳"), QStringLiteral("swim"));
         addFun(QStringLiteral("睡觉"), QStringLiteral("sleep"));
         addFun(QStringLiteral("淘气"), QStringLiteral("mischief"));
+        addFun(QStringLiteral("伸懒腰"), QStringLiteral("stretch"));
+        addFun(QStringLiteral("转圈"), QStringLiteral("spin"));
         funMenu->addSeparator();
         addFun(QStringLiteral("捂眼（密码）"), QStringLiteral("cover"));
         QAction *kbReact = funMenu->addAction(QStringLiteral("键盘互动（不读取内容）"));
@@ -1073,7 +1201,7 @@ private:
         menu.exec(pos);
     }
 
-    enum Mood { Idle, Walk, Run, Dance, Swim, Sleep, Mischief, Look, Typing, CoverEyes };
+    enum Mood { Idle, Walk, Run, Dance, Swim, Sleep, Mischief, Look, Typing, CoverEyes, Stretch, Spin };
     Mood m_mood = Idle;
     QPoint m_target;
     int m_actionTicks = 0;
@@ -1107,7 +1235,9 @@ private:
     qreal m_breath = 1.0;
     int m_tick = 0;
     QVector<QPixmap> m_frames;
+    QHash<QString, QVector<QPixmap>> m_clips;
     int m_frame = 0;
+    int m_animFrame = 0;
 };
 
 class GlobalHotkey
@@ -1202,6 +1332,13 @@ int main(int argc, char *argv[])
     PetWindow pet;
     pet.show();
 
+    const QStringList startupArgs = QCoreApplication::arguments();
+    const int activityIndex = startupArgs.indexOf(QStringLiteral("--activity"));
+    if (activityIndex >= 0 && activityIndex + 1 < startupArgs.size()) {
+        const QString activity = startupArgs.at(activityIndex + 1);
+        QTimer::singleShot(800, &pet, [&pet, activity]() { pet.runActivity(activity); });
+    }
+
     GlobalHotkey hotkey;
     const int initialHotkey = QSettings().value(QStringLiteral("hotkey/preset"), 0).toInt();
     if (!hotkey.start(initialHotkey, [&pet]() { pet.toggleQuickSearch(); })) {
@@ -1211,7 +1348,6 @@ int main(int argc, char *argv[])
         hotkey.setPreset(QSettings().value(QStringLiteral("hotkey/preset"), 0).toInt());
     });
 
-    const QStringList startupArgs = QCoreApplication::arguments();
     bool debugWindow = false;
     for (const QString &arg : startupArgs) {
         if (arg.startsWith(QStringLiteral("--open-"))

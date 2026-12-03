@@ -109,7 +109,7 @@ foreach ($name in @('README.txt','NOTICE.txt')) {
     $src = Join-Path $here $name
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $dist -Force }
 }
-foreach ($name in @('LICENSE','PRIVACY.md','CODE_SIGNING_POLICY.md','CHANGELOG.md')) {
+foreach ($name in @('LICENSE','PRIVACY.md','CODE_SIGNING_POLICY.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md')) {
     $src = Join-Path $root $name
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $dist -Force }
 }

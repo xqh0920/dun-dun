@@ -6,7 +6,7 @@
 - 文档版本：v1.0（方案设计）
 - 日期：2026-12-02
 - 状态：**C++/Qt Widgets 桌宠（预渲染 3D 精灵）+ C++ CLI 扫描器 + NSIS 安装包/便携包已完成；扫描/全目录搜索/列表/缩略图/“只看真实重复”/拖到微信松手搜索已接**；PowerShell/C# 原型仍保留作对照。
-- 桌宠截图：![DunDun 桌宠](docs/screenshots/pet.png)；会随机散步/跑步、跳舞、游泳、打盹、淘气、张望；键盘输入时显示迷你键盘、爪子敲击和键帽动画（不读取内容）。单击打开菜单；拖到屏幕左/右边缘会吸附隐藏，只留一小条，鼠标移上去再滑出。
+- 桌宠截图：![Comi 桌宠](docs/screenshots/pet.png)；角色是 **Comi（可米）**，来自 [IvenKooLab/desktop-pet](https://github.com/IvenKooLab/desktop-pet)（MIT，非官方集成）；会随机散步/跑步（Comi 原生 8 帧方向动画）、跳舞、游泳、打盹、淘气、张望、伸懒腰、转圈；键盘输入时显示迷你键盘、爪子敲击和键帽动画（不读取内容）。单击打开菜单；拖到屏幕左/右边缘会吸附隐藏，只留一小条，鼠标移上去再滑出。
 
 ---
 
@@ -136,6 +136,7 @@
 | [CHANGELOG.md](CHANGELOG.md) | 版本更新记录（当前 0.1.0） |
 | [PUBLISH_CHECKLIST.md](PUBLISH_CHECKLIST.md) | 公开仓库/Release/SignPath 发布清单 |
 | [docs/16-GitHub公开仓库小白教程.md](docs/16-GitHub公开仓库小白教程.md) | 从零创建 Public 仓库（GitHub Desktop / 命令行） |
+| [docs/17-本地开发调试.md](docs/17-本地开发调试.md) | 本地构建、`dev.ps1`、调试入口、测试数据隔离 |
 | [docs/11-C++扫描器.md](docs/11-C++扫描器.md) | **已编译运行的 C++ CLI `dunscan.exe`**：File ID/SHA-256/重复/空间地图 |
 | [src/cli/dunscan.cpp](src/cli/dunscan.cpp) | C++ 扫描器源码；构建脚本 [build-dunscan.ps1](build-dunscan.ps1) |
 | [skeleton/](skeleton/README.md) | C++/Qt Quick 透明桌宠骨架（Qt Quick 模块未装成功，保留作后续参考） |
@@ -284,7 +285,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 ## 九、参考与致谢
 
-本方案借鉴了以下开源项目的思路（仅借鉴设计与算法，不复制受限制的素材/代码）：
+本方案使用了以下开源项目的素材/思路，均保留对应许可证；Comi 角色素材为 MIT，但本项目与 IvenKooLab 无隶属或官方授权关系：
 
 - [WxCleaner](https://github.com/yqxie1991/WxCleaner)：微信重复文件清理、三级哈希、回收站安全删除
 - [czkawka / Krokiet](https://github.com/qarmin/czkawka)：重复文件、相似图片/视频、缓存与 CLI/Core 分层

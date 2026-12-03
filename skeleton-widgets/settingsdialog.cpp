@@ -121,12 +121,23 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         QMessageBox::information(nullptr, QStringLiteral("更新日志"),
                                  QStringLiteral("未找到 CHANGELOG.md。"));
     });
+    auto *credit = new QLabel(
+        QStringLiteral("桌宠角色 Comi（可米）来自 IvenKooLab/desktop-pet，MIT；非官方集成。"), this);
+    credit->setWordWrap(true);
+    credit->setOpenExternalLinks(true);
+    credit->setTextFormat(Qt::RichText);
+    credit->setText(QStringLiteral(
+        "桌宠角色 <b>Comi（可米）</b> 来自 "
+        "<a href=\"https://github.com/IvenKooLab/desktop-pet\">IvenKooLab/desktop-pet</a>"
+        "，MIT；本项目为非官方集成。"));
+
     auto *versionRow = new QHBoxLayout;
     versionRow->addWidget(versionLabel, 1);
     versionRow->addWidget(changelog);
 
     auto *form = new QFormLayout;
     form->addRow(QStringLiteral("版本"), versionRow);
+    form->addRow(QStringLiteral("素材"), credit);
     form->addRow(QStringLiteral("搜索框主题"), m_theme);
     form->addRow(QStringLiteral("全局快捷键"), m_hotkey);
     form->addRow(QStringLiteral("隔离区提醒"), m_reminderGB);
