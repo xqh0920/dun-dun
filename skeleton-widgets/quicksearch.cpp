@@ -139,7 +139,7 @@ public:
 
     QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
     {
-        return QSize(532, 60);
+        return QSize(520, 48);
     }
 
     void paint(QPainter *p, const QStyleOptionViewItem &option,
@@ -152,15 +152,15 @@ public:
         if (option.state & QStyle::State_Selected) {
             p->setPen(Qt::NoPen);
             p->setBrush(m_selected);
-            p->drawRoundedRect(r.adjusted(0, 2, 0, -2), 10, 10);
+            p->drawRoundedRect(r.adjusted(0, 2, 0, -2), 8, 8);
         } else if (option.state & QStyle::State_MouseOver) {
             p->setPen(Qt::NoPen);
             p->setBrush(m_hover);
-            p->drawRoundedRect(r.adjusted(0, 2, 0, -2), 10, 10);
+            p->drawRoundedRect(r.adjusted(0, 2, 0, -2), 8, 8);
         }
 
         const QIcon icon = qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
-        const QRect iconRect(r.left() + 8, r.top() + (r.height() - 38) / 2, 38, 38);
+        const QRect iconRect(r.left() + 8, r.top() + (r.height() - 32) / 2, 32, 32);
         icon.paint(p, iconRect, Qt::AlignCenter, QIcon::Normal);
 
         const QString name = index.data(Qt::DisplayRole).toString();
@@ -168,36 +168,36 @@ public:
         const QString chat = index.data(ChatRole).toString();
         const qint64 size = index.data(SizeRole).toLongLong();
 
-        const int textLeft = iconRect.right() + 10;
-        const int rightWidth = 96;
+        const int textLeft = iconRect.right() + 9;
+        const int rightWidth = 92;
         const int textWidth = qMax(20, r.right() - textLeft - rightWidth - 8);
 
         QFont f = option.font;
         f.setBold(true);
-        f.setPixelSize(13);
+        f.setPixelSize(12);
         p->setFont(f);
         p->setPen(m_text);
         const QString nameText = QFontMetrics(f).elidedText(name, Qt::ElideMiddle, textWidth);
-        p->drawText(QRect(textLeft, r.top() + 8, textWidth, 18),
+        p->drawText(QRect(textLeft, r.top() + 5, textWidth, 16),
                     Qt::AlignLeft | Qt::AlignVCenter, nameText);
 
         f.setBold(false);
-        f.setPixelSize(10);
+        f.setPixelSize(9);
         p->setFont(f);
         p->setPen(m_sub);
         const QString sub = QFontMetrics(f).elidedText(path, Qt::ElideMiddle, textWidth);
-        p->drawText(QRect(textLeft, r.top() + 30, textWidth, 16),
+        p->drawText(QRect(textLeft, r.top() + 23, textWidth, 14),
                     Qt::AlignLeft | Qt::AlignVCenter, sub);
 
-        f.setPixelSize(10);
+        f.setPixelSize(9);
         p->setFont(f);
         p->setPen(m_right);
         QString right = formatBytes(size);
         if (!chat.isEmpty()) right += QStringLiteral("  ·  ") + chat;
-        p->drawText(QRect(r.right() - rightWidth, r.top() + 8, rightWidth - 8, 38),
+        p->drawText(QRect(r.right() - rightWidth, r.top() + 5, rightWidth - 8, 32),
                     Qt::AlignRight | Qt::AlignVCenter, right);
 
-        p->setPen(QPen(QColor(255, 255, 255, 14), 1));
+        p->setPen(QPen(QColor(255, 255, 255, 10), 1));
         p->drawLine(r.left() + 4, r.bottom(), r.right() - 4, r.bottom());
         p->restore();
     }
@@ -253,7 +253,7 @@ QuickSearch::QuickSearch(QWidget *parent)
     auto *icon = new QLabel(QStringLiteral("⌕"), m_barFrame);
     icon->setFixedWidth(22);
     m_edit = new QLineEdit(m_barFrame);
-    m_edit->setPlaceholderText(QStringLiteral("搜索文件… 试试：图片 最近7天 >10MB 微信"));
+    m_edit->setPlaceholderText(QStringLiteral("搜索文件 / 图片 / 文件夹…"));
     m_edit->setClearButtonEnabled(true);
     m_count = new QLabel(QStringLiteral("0"), m_barFrame);
     m_count->setStyleSheet(QStringLiteral("color:#777385; font-size:11px;"));
@@ -329,7 +329,7 @@ QuickSearch::QuickSearch(QWidget *parent)
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setMouseTracking(true);
-    m_list->setIconSize(QSize(38, 38));
+    m_list->setIconSize(QSize(32, 32));
     m_delegate = new ResultDelegate(m_list);
     m_list->setItemDelegate(m_delegate);
     m_list->setStyleSheet(QStringLiteral(
@@ -482,14 +482,19 @@ void QuickSearch::rebuildHistoryMenu()
 
 void QuickSearch::focusInput()
 {
+    m_shownAt = QDateTime::currentMSecsSinceEpoch();
     show();
     raise();
     activateWindow();
     m_edit->setFocus(Qt::ShortcutFocusReason);
     m_edit->selectAll();
     if (m_panel) {
-        m_panel->show();
-        m_panel->raise();
+        if (!m_edit->text().trimmed().isEmpty() || m_filter != 0) {
+            m_panel->show();
+            m_panel->raise();
+        } else {
+            m_panel->hide();
+        }
     }
 }
 
@@ -694,7 +699,7 @@ void QuickSearch::updatePanelSize()
 {
     if (!m_positioned) positionWindows();
     if (m_emptyAction && m_emptyAction->isVisible()) {
-        m_panel->setFixedSize(548, 72);
+        m_panel->setFixedSize(536, 64);
         positionPanel();
         m_panel->show();
         m_panel->raise();
@@ -702,9 +707,9 @@ void QuickSearch::updatePanelSize()
     }
     int rows = m_list->count();
     if (rows == 0) rows = 1;
-    rows = qMin(rows, 5);
-    const int h = rows * 60 + 16;
-    m_panel->setFixedSize(548, h);
+    rows = qMin(rows, 3);
+    const int h = rows * 48 + 12;
+    m_panel->setFixedSize(536, h);
     positionPanel();
     m_panel->show();
     m_panel->raise();
@@ -716,6 +721,11 @@ void QuickSearch::refresh()
 
     m_list->clear();
     const QString raw = m_edit->text().trimmed();
+    if (raw.isEmpty() && m_filter == 0) {
+        m_count->setText(QStringLiteral("0"));
+        if (m_panel) m_panel->hide();
+        return;
+    }
     QString textQuery;
     QStringList exts = filterExtensions();
     qint64 minSize = 0;
@@ -1127,14 +1137,8 @@ void QuickSearch::showContextMenu(const QPoint &pos)
 
 bool QuickSearch::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == this && event->type() == QEvent::WindowDeactivate) {
-        QTimer::singleShot(160, this, [this]() {
-            QWidget *under = QApplication::widgetAt(QCursor::pos());
-            const bool inside = under && (isAncestorOf(under)
-                || (m_panel && m_panel->isAncestorOf(under))
-                || (under->window() && qobject_cast<QMenu *>(under->window())));
-            if (!inside) close();
-        });
+    if (watched == this && event->type() == QEvent::WindowActivate) {
+        m_hasBeenActive = true;
         return false;
     }
 

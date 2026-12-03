@@ -76,6 +76,8 @@ private:
     QString m_dragPath;
     QLabel *m_dragGrip = nullptr;
     bool m_positioned = false;
+    bool m_hasBeenActive = false;
+    qint64 m_shownAt = 0;
     bool m_draggingWindow = false;
     QPoint m_windowDragOffset;
 };
