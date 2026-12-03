@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 - 未发布
+
+开发中版本；v0.1.0 的 tag/Release 保持不动，等 SignPath 签名。
+
+- 快速搜索改为独立顶层窗口：可拖动、记住位置、点击外部关闭、不跟随桌宠
+- 搜索框缩小为 560 宽，结果改扁平列表，最多 5 行，面板增加圆角背景
+- 增加跟随鼠标、系统空闲睡觉；输入/点击自动唤醒
+- 接入 Comi `animation.json` 全部动作 clip，按日常/情绪/工作/节日分类
+- 支持外部 `dance_*.png` / `swim_*.png` 动作包覆盖组合帧
+- 增加 `tests/smoke.ps1`：CLI 扫描/索引、dist 资源、Comi 帧检查
+- CI 构建后自动跑 smoke tests
+- 高 DPI / 多显示器：窗口换屏后重新吸附，搜索框按保存位置所在屏幕恢复
+- 增加 SignPath 签名 workflow 模板 `docs/signpath-workflow.yml`
+- 增加 `DOWNLOAD.md` 下载页（SignPath 申请要求）
+
 ## 0.1.0
 
 首个可运行版本。

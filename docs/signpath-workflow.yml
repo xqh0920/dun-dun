@@ -1,0 +1,106 @@
+# SignPath 接入模板（未启用）
+#
+# 批准后：
+# 1. 把本文件复制为 .github/workflows/signpath.yml
+# 2. 在 GitHub 配置：
+#    Secrets:   SIGNPATH_API_TOKEN
+#    Variables: SIGNPATH_ORGANIZATION_ID
+#               SIGNPATH_PROJECT_SLUG
+#               SIGNPATH_POLICY_SLUG
+#               SIGNPATH_ARTIFACT_CONFIG_SLUG
+# 3. 按 SignPath 控制台给出的 artifact configuration 调整输入/输出路径。
+#
+# 不要把 API token、私钥、证书提交到仓库。
+
+name: signpath
+
+on:
+  workflow_dispatch:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6.5.3 (MinGW)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.5.3'
+          arch: 'win64_mingw'
+          cache: true
+
+      - name: Install MinGW + NSIS
+        shell: pwsh
+        run: |
+          choco install mingw nsis -y --no-progress
+          $gxx = (Get-Command g++.exe).Source
+          "DUN_GPP=$gxx" >> $env:GITHUB_ENV
+          "DUN_MINGW_BIN=$(Split-Path $gxx)" >> $env:GITHUB_ENV
+          "QT_BIN=$env:QT_ROOT_DIR\bin" >> $env:GITHUB_ENV
+          "QT_QMAKE=$env:QT_ROOT_DIR\bin\qmake.exe" >> $env:GITHUB_ENV
+          "MAKENSIS=${env:ProgramFiles(x86)}\NSIS\makensis.exe" >> $env:GITHUB_ENV
+
+      - name: Build dunscan
+        shell: pwsh
+        run: .\build-dunscan.ps1
+
+      - name: Build app
+        shell: pwsh
+        run: .\skeleton-widgets\build.ps1
+
+      - name: Build installer
+        shell: pwsh
+        run: .\installer\build-installer.ps1
+
+      - name: Sign portable ZIP
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG }}
+          input-artifact-path: release/DunDun-0.1-portable.zip
+          output-artifact-path: release/DunDun-0.1-signed.zip
+          wait-for-completion: true
+
+      - name: Sign NSIS installer
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SLUG }}
+          input-artifact-path: release/DunDun-Setup-0.1.exe
+          output-artifact-path: release/DunDun-Setup-0.1-signed.exe
+          wait-for-completion: true
+
+      - name: Rebuild checksums for signed files
+        shell: pwsh
+        run: |
+          $files = @(
+            'release/DunDun-0.1-signed.zip',
+            'release/DunDun-Setup-0.1-signed.exe'
+          ) | Where-Object { Test-Path $_ }
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            "$h  $(Split-Path $f -Leaf)"
+          }
+          Set-Content release/SHA256SUMS-signed.txt -Value $lines -Encoding ASCII
+
+      - name: Upload signed artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DunDun-0.1-signed
+          path: |
+            release/DunDun-0.1-signed.zip
+            release/DunDun-Setup-0.1-signed.exe
+            release/SHA256SUMS-signed.txt
+          if-no-files-found: error

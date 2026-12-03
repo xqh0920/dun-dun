@@ -607,7 +607,8 @@ void QuickSearch::applyTheme()
     }
 
     m_barFrame->setStyleSheet(QStringLiteral(
-        "QFrame#quickBar { background: %1; border: 1px solid %2; border-radius: 30px; }"
+        "QFrame#quickBar { background: %1; border: 1px solid %2; border-radius: 27px; }"
+        "QFrame#quickBar[focused=\"true\"] { border: 1px solid %3; }"
         "QLabel { color: %3; font-size: 20px; }"
         "QLineEdit { background: transparent; border: none; color: %4;"
         " font-size: 16px; selection-background-color: %3; }"
@@ -657,8 +658,11 @@ void QuickSearch::positionWindows()
     if (!s) return;
     const QRect g = s->availableGeometry();
     const QPoint saved = QSettings().value(QStringLiteral("quicksearch/pos")).toPoint();
-    if (!saved.isNull() && g.contains(saved)) {
-        move(saved);
+    QScreen *savedScreen = QGuiApplication::screenAt(saved);
+    if (!saved.isNull() && savedScreen) {
+        const QRect a = savedScreen->availableGeometry();
+        move(qBound(a.left(), saved.x(), a.right() - width()),
+             qBound(a.top(), saved.y(), a.bottom() - height()));
     } else {
         move(g.center().x() - width() / 2, g.top() + qMax(60, int(g.height() * 0.16)));
     }
@@ -876,6 +880,12 @@ bool QuickSearch::eventFilter(QObject *watched, QEvent *event)
     }
 
     if (watched == m_edit) {
+        if (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut) {
+            m_barFrame->setProperty("focused", event->type() == QEvent::FocusIn);
+            m_barFrame->style()->unpolish(m_barFrame);
+            m_barFrame->style()->polish(m_barFrame);
+            return false;
+        }
         if (event->type() == QEvent::KeyPress) {
             auto *ke = static_cast<QKeyEvent *>(event);
             if (ke->key() == Qt::Key_Escape) {

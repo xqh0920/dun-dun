@@ -79,6 +79,7 @@ Copy-Item .\skeleton-widgets\build\release\DunDun.exe .\skeleton-widgets\dist\ -
 - 默认 **3D 绒质精灵**（6 帧 idle，100 ms/帧），无素材时回退到 QPainter 仓鼠；
 - 呼吸 + 眨眼动画；
 - 左键拖动；双击显示气泡；右键菜单；
+- 动作包扩展：把 `assets/pet3d/dance_*.png` / `swim_*.png` 放进目录会自动优先使用，见 `ACTION_PACK.md`；
 - 桌宠会自己活动：散步/跑步使用 Comi 原生 8 帧方向动画；`animation.json` 的全部 Comi 动作已接入右键分类菜单（日常/情绪/工作/节日）；键盘输入时显示迷你键盘、爪子交替敲击和键帽动画（不读取内容）；单击桌宠打开菜单，右键“互动”可手动触发；拖动会打断活动；
 - 拖到屏幕左/右边缘会吸附隐藏，只留 34px；鼠标移上去滑出，离开 650ms 后自动缩回；
 - “互动”菜单可开“跟随鼠标”和“系统空闲时睡觉”；有输入/点击会自动醒；

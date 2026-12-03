@@ -17,6 +17,7 @@
 #include <QStandardPaths>
 #include <QVector>
 #include <QWidget>
+#include <QWindow>
 #include <QPainter>
 #include <QTimer>
 #include <QMouseEvent>
@@ -644,6 +645,17 @@ protected:
         }
     }
 
+    void showEvent(QShowEvent *event) override
+    {
+        if (!m_screenSignalConnected && windowHandle()) {
+            connect(windowHandle(), &QWindow::screenChanged, this, [this](QScreen *) {
+                if (m_dockSide != 0) dockTo(m_dockSide);
+            });
+            m_screenSignalConnected = true;
+        }
+        QWidget::showEvent(event);
+    }
+
     void mouseDoubleClickEvent(QMouseEvent *event) override
     {
         if (event->button() == Qt::LeftButton) {
@@ -1162,20 +1174,38 @@ private slots:
             loadClip(QStringLiteral("waiting"), QStringLiteral("waiting"), 6);
             loadClip(QStringLiteral("stretch"), QStringLiteral("stretch"), 4);
 
-            QVector<QPixmap> dance;
-            if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
-            if (m_clips.contains(QStringLiteral("jump"))) dance += m_clips.value(QStringLiteral("jump"));
-            if (m_clips.contains(QStringLiteral("look"))) {
-                const QVector<QPixmap> look = m_clips.value(QStringLiteral("look"));
-                for (int i = 0; i < look.size() && i < 8; ++i) dance += look.at(i);
-            }
-            if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
-            if (!dance.isEmpty()) m_clips.insert(QStringLiteral("dance"), dance);
+            auto loadPattern = [&](const QString &key, const QString &prefix) {
+                QVector<QPixmap> clip;
+                for (int i = 0; i < 128; ++i) {
+                    const QString file = dir.filePath(
+                        QStringLiteral("%1_%2.png").arg(prefix).arg(i));
+                    if (!QFileInfo::exists(file)) break;
+                    QPixmap pix(file);
+                    if (!pix.isNull()) clip.push_back(pix);
+                }
+                if (!clip.isEmpty()) m_clips.insert(key, clip);
+            };
+            loadPattern(QStringLiteral("dance"), QStringLiteral("dance"));
+            loadPattern(QStringLiteral("swim"), QStringLiteral("swim"));
 
-            QVector<QPixmap> swim;
-            if (m_clips.contains(QStringLiteral("stretch"))) swim += m_clips.value(QStringLiteral("stretch"));
-            if (m_clips.contains(QStringLiteral("waiting"))) swim += m_clips.value(QStringLiteral("waiting"));
-            if (!swim.isEmpty()) m_clips.insert(QStringLiteral("swim"), swim);
+            if (!m_clips.contains(QStringLiteral("dance"))) {
+                QVector<QPixmap> dance;
+                if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
+                if (m_clips.contains(QStringLiteral("jump"))) dance += m_clips.value(QStringLiteral("jump"));
+                if (m_clips.contains(QStringLiteral("look"))) {
+                    const QVector<QPixmap> look = m_clips.value(QStringLiteral("look"));
+                    for (int i = 0; i < look.size() && i < 8; ++i) dance += look.at(i);
+                }
+                if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
+                if (!dance.isEmpty()) m_clips.insert(QStringLiteral("dance"), dance);
+            }
+
+            if (!m_clips.contains(QStringLiteral("swim"))) {
+                QVector<QPixmap> swim;
+                if (m_clips.contains(QStringLiteral("stretch"))) swim += m_clips.value(QStringLiteral("stretch"));
+                if (m_clips.contains(QStringLiteral("waiting"))) swim += m_clips.value(QStringLiteral("waiting"));
+                if (!swim.isEmpty()) m_clips.insert(QStringLiteral("swim"), swim);
+            }
             return;
         }
     }
@@ -1382,6 +1412,7 @@ private:
     int m_dockTargetX = 0;
     int m_dockY = 0;
     bool m_dockAnimating = false;
+    bool m_screenSignalConnected = false;
     qint64 m_dockAt = 0;
     bool m_dockHoverLocked = false;
     QPoint m_pressPos;
