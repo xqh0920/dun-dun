@@ -462,6 +462,21 @@ protected:
         }
         p.restore();
 
+        if (m_mood == Walk || m_mood == Run) {
+            p.setPen(Qt::NoPen);
+            const int phase = (m_animFrame / 2) % 2;
+            p.setBrush(QColor(150, 145, 170, m_mood == Run ? 95 : 65));
+            if (m_mood == Run) {
+                for (int i = 0; i < 3; ++i) {
+                    const qreal y = 176 + i * 12;
+                    const qreal x = m_facingLeft ? 42 : 154;
+                    p.drawRoundedRect(QRectF(x, y, 34 + i * 12, 4), 2, 2);
+                }
+            }
+            p.drawEllipse(phase ? QRectF(56, 216, 20, 7)
+                                : QRectF(164, 216, 20, 7));
+        }
+
         if (m_dockSide != 0) {
             const bool hidden = (m_dockSide < 0)
                 ? (x() <= m_dockShownX - 20)
