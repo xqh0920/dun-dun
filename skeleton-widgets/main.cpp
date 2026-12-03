@@ -45,6 +45,8 @@
 #include "indexstatusdialog.h"
 #include "welcomedialog.h"
 #include "version.h"
+#include "visioncapture.h"
+#include "visiondialog.h"
 #include "sqlite3.h"
 #include "spacedialog.h"
 #include "quicksearch.h"
@@ -208,6 +210,26 @@ public:
     }
 
     void runActivity(const QString &name) { triggerActivity(name); }
+
+    void startVisionCapture()
+    {
+        if (!QSettings().value(QStringLiteral("vision/enabled"), false).toBool()) {
+            notify(QStringLiteral("本地识屏未启用：右键 → 设置 → 本地视觉。"));
+            return;
+        }
+        if (m_capture) {
+            m_capture->raise();
+            m_capture->activateWindow();
+            return;
+        }
+        auto *overlay = new ScreenCaptureOverlay(nullptr);
+        m_capture = overlay;
+        connect(overlay, &ScreenCaptureOverlay::captured, this,
+                [this](const QImage &image) {
+                    VisionPreviewDialog dlg(image, this);
+                    dlg.exec();
+                });
+    }
 
     void showQuickSearch()
     {
@@ -874,6 +896,10 @@ private slots:
 
     void triggerActivity(const QString &name)
     {
+        if (name == QStringLiteral("vision")) {
+            startVisionCapture();
+            return;
+        }
         if (name == QStringLiteral("walk")) startWalk(4, 240);
         else if (name == QStringLiteral("run")) startWalk(8, 180);
         else if (name == QStringLiteral("dance")) startDance();
@@ -1298,6 +1324,7 @@ private:
 
         funMenu->addSeparator();
         addTo(funMenu, QStringLiteral("捂眼（密码）"), QStringLiteral("cover"));
+        addTo(funMenu, QStringLiteral("识屏（本地）…"), QStringLiteral("vision"));
         QAction *kbReact = funMenu->addAction(QStringLiteral("键盘互动（不读取内容）"));
         kbReact->setCheckable(true);
         kbReact->setChecked(m_keyboardReact);
@@ -1419,6 +1446,7 @@ private:
     bool m_dragMoved = false;
     QSystemTrayIcon *m_tray = nullptr;
     QPointer<QuickSearch> m_quickSearch;
+    QPointer<ScreenCaptureOverlay> m_capture;
     bool m_dragging = false;
     bool m_blink = false;
     bool m_showBubble = false;

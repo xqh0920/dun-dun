@@ -32,6 +32,9 @@ private:
     QComboBox *m_aiProvider = nullptr;
     QLineEdit *m_aiKey = nullptr;
     QLabel *m_aiKeyStatus = nullptr;
+    QCheckBox *m_visionEnabled = nullptr;
+    QLineEdit *m_visionEndpoint = nullptr;
+    QLineEdit *m_visionModel = nullptr;
     bool m_aiToggling = false;
     bool m_aiKeyClear = false;
 };

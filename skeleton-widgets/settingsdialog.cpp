@@ -173,6 +173,22 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     aiHint->setWordWrap(true);
     aiHint->setStyleSheet(QStringLiteral("color:#777385;"));
 
+    m_visionEnabled = new QCheckBox(QStringLiteral("启用本地识屏（仅本机 Ollama）"), this);
+    m_visionEnabled->setChecked(QSettings().value(QStringLiteral("vision/enabled"), false).toBool());
+    m_visionEndpoint = new QLineEdit(
+        QSettings().value(QStringLiteral("vision/endpoint"),
+                          QStringLiteral("http://127.0.0.1:11434")).toString(), this);
+    m_visionModel = new QLineEdit(
+        QSettings().value(QStringLiteral("vision/model"),
+                          QStringLiteral("qwen2.5vl:3b")).toString(), this);
+    m_visionEndpoint->setPlaceholderText(QStringLiteral("http://127.0.0.1:11434"));
+    m_visionModel->setPlaceholderText(QStringLiteral("qwen2.5vl:3b / llava 等"));
+    auto *visionHint = new QLabel(
+        QStringLiteral("只允许本机 loopback 地址；截图只在内存中，不保存、不上传云端。\n"
+                       "使用前需自行安装 Ollama 和视觉模型。"), this);
+    visionHint->setWordWrap(true);
+    visionHint->setStyleSheet(QStringLiteral("color:#777385;"));
+
     connect(m_aiEnabled, &QCheckBox::toggled, this, [this](bool on) {
         if (m_aiToggling) return;
         if (on && !QSettings().value(QStringLiteral("ai/consent"), false).toBool()) {
@@ -211,6 +227,10 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     form->addRow(QStringLiteral("DeepSeek API Key"), keyRow);
     form->addRow(QString(), m_aiKeyStatus);
     form->addRow(QString(), aiHint);
+    form->addRow(QStringLiteral("本地视觉"), m_visionEnabled);
+    form->addRow(QStringLiteral("Ollama 地址"), m_visionEndpoint);
+    form->addRow(QStringLiteral("视觉模型"), m_visionModel);
+    form->addRow(QString(), visionHint);
 
     auto *hint = new QLabel(
         QStringLiteral("快捷键修改后立即生效；主题对下一次/已打开的快速搜索都会生效。\n"
@@ -239,6 +259,9 @@ void SettingsDialog::accept()
     settings.setValue(QStringLiteral("index/staleDays"), m_indexStaleDays->value());
     settings.setValue(QStringLiteral("ai/enabled"), m_aiEnabled->isChecked());
     settings.setValue(QStringLiteral("ai/provider"), m_aiProvider->currentData().toString());
+    settings.setValue(QStringLiteral("vision/enabled"), m_visionEnabled->isChecked());
+    settings.setValue(QStringLiteral("vision/endpoint"), m_visionEndpoint->text().trimmed());
+    settings.setValue(QStringLiteral("vision/model"), m_visionModel->text().trimmed());
     settings.sync();
 
     if (m_aiKeyClear) {
