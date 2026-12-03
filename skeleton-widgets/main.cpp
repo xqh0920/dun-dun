@@ -806,21 +806,22 @@ private slots:
         m_tilt = 0;
         m_scale = 1.0;
         m_actionTicks = 0;
-        m_nextActionTicks = 60 + QRandomGenerator::global()->bounded(120);
+        // 3–9 秒后就换下一个动作，避免长时间只在走/跑。
+        m_nextActionTicks = 30 + QRandomGenerator::global()->bounded(60);
     }
 
     void chooseActivity()
     {
         const int r = QRandomGenerator::global()->bounded(100);
-        if (r < 26) startWalk(4, 240);
-        else if (r < 36) startWalk(8, 180);       // 跑步
-        else if (r < 46) startDance();
+        if (r < 22) startWalk(4, 240);
+        else if (r < 30) startWalk(8, 180);       // 跑步
+        else if (r < 44) startDance();
         else if (r < 54) startSwim();
         else if (r < 64) startSleep();
-        else if (r < 70) startLook();
-        else if (r < 76) startStretch();
-        else if (r < 81) startSpin();
-        else if (r < 96) {
+        else if (r < 74) startLook();
+        else if (r < 84) startStretch();
+        else if (r < 90) startSpin();
+        else if (r < 97) {
             static const QStringList dailyClips = {
                 QStringLiteral("greet"), QStringLiteral("happy"),
                 QStringLiteral("shy"), QStringLiteral("cheer"),
