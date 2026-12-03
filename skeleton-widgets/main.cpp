@@ -3,8 +3,10 @@
 
 #include <QApplication>
 #include <QDate>
+#include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QEnterEvent>
 #include <QFileInfo>
 #include <QPointer>
 #include <QPixmap>
@@ -108,6 +110,51 @@ QString chatWindowAtCursor(HWND *outHwnd = nullptr)
 
 } // namespace
 
+class KeyboardWatcher
+{
+public:
+    ~KeyboardWatcher()
+    {
+        if (m_hook) UnhookWindowsHookEx(m_hook);
+        if (s_instance == this) s_instance = nullptr;
+    }
+
+    bool start(std::function<void()> callback)
+    {
+        m_callback = std::move(callback);
+        s_instance = this;
+        m_hook = SetWindowsHookExW(WH_KEYBOARD_LL, &KeyboardWatcher::proc,
+                                   GetModuleHandleW(nullptr), 0);
+        return m_hook != nullptr;
+    }
+
+private:
+    static LRESULT CALLBACK proc(int code, WPARAM wParam, LPARAM lParam)
+    {
+        if (code == HC_ACTION && s_instance
+            && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)) {
+            auto *kb = reinterpret_cast<KBDLLHOOKSTRUCT *>(lParam);
+            if (kb->vkCode != VK_CONTROL && kb->vkCode != VK_SHIFT
+                && kb->vkCode != VK_MENU && kb->vkCode != VK_LWIN
+                && kb->vkCode != VK_RWIN) {
+                const ULONGLONG now = GetTickCount64();
+                if (now - s_instance->m_lastEvent > 80) {
+                    s_instance->m_lastEvent = now;
+                    if (s_instance->m_callback) s_instance->m_callback();
+                }
+            }
+        }
+        return CallNextHookEx(nullptr, code, wParam, lParam);
+    }
+
+    static KeyboardWatcher *s_instance;
+    HHOOK m_hook = nullptr;
+    ULONGLONG m_lastEvent = 0;
+    std::function<void()> m_callback;
+};
+
+KeyboardWatcher *KeyboardWatcher::s_instance = nullptr;
+
 class PetWindow : public QWidget
 {
     Q_OBJECT
@@ -135,8 +182,18 @@ public:
         connect(&m_timer, &QTimer::timeout, this, &PetWindow::tick);
         m_timer.start();
 
+        m_dockHideTimer.setSingleShot(true);
+        connect(&m_dockHideTimer, &QTimer::timeout, this, [this]() {
+            if (m_dockSide != 0) {
+                m_dockTargetX = m_dockHiddenX;
+                m_dockAnimating = true;
+            }
+        });
+
+        m_keyboardReact = QSettings().value(QStringLiteral("pet/keyboardReact"), true).toBool();
         setupTray();
         loadFrames();
+        m_keyboard.start([this]() { onUserTyping(); });
         QTimer::singleShot(1500, this, &PetWindow::checkQuarantineReminder);
         QTimer::singleShot(2400, this, &PetWindow::checkIndexReminder);
     }
@@ -268,9 +325,10 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
 
         p.save();
-        // 呼吸 + 走路上下浮动
+        // 呼吸 + 动作倾斜/缩放 + 走路浮动
         p.translate(width() / 2.0, height() / 2.0);
-        p.scale(m_breath, m_breath);
+        p.rotate(m_tilt);
+        p.scale(m_breath * m_scale, m_breath * m_scale);
         p.translate(-width() / 2.0, -height() / 2.0 + m_bob);
         if (m_facingLeft) {
             p.translate(width(), 0);
@@ -350,14 +408,68 @@ protected:
         }
         p.restore();
 
-        if (m_mood == Nap) {
-            QFont zfont(QStringLiteral("Microsoft YaHei"));
-            zfont.setPixelSize(15);
-            zfont.setBold(true);
-            p.setFont(zfont);
+        if (m_dockSide != 0) {
+            const bool hidden = (m_dockSide < 0)
+                ? (x() <= m_dockShownX - 20)
+                : (x() >= m_dockShownX + 20);
+            if (hidden) {
+                const QRectF tab = (m_dockSide < 0)
+                    ? QRectF(width() - 28, height() / 2.0 - 22, 20, 44)
+                    : QRectF(8, height() / 2.0 - 22, 20, 44);
+                p.setPen(QPen(QColor(255, 255, 255, 180), 1));
+                p.setBrush(QColor(250, 248, 255, 210));
+                p.drawRoundedRect(tab, 8, 8);
+                QFont f(QStringLiteral("Microsoft YaHei"));
+                f.setPixelSize(16);
+                f.setBold(true);
+                p.setFont(f);
+                p.setPen(QColor("#6F5BD0"));
+                p.drawText(tab, Qt::AlignCenter,
+                           m_dockSide < 0 ? QStringLiteral("›") : QStringLiteral("‹"));
+            }
+        }
+
+        if (m_mood == Sleep) {
+            QFont f(QStringLiteral("Microsoft YaHei"));
+            f.setPixelSize(15);
+            f.setBold(true);
+            p.setFont(f);
             p.setPen(QColor("#8B7CFF"));
-            p.drawText(QRect(174, 26, 52, 28), Qt::AlignLeft | Qt::AlignVCenter,
+            p.drawText(QRect(170, 24, 60, 28), Qt::AlignLeft | Qt::AlignVCenter,
                        QStringLiteral("Z z z"));
+        } else if (m_mood == Dance) {
+            QFont f(QStringLiteral("Segoe UI Symbol"));
+            f.setPixelSize(22);
+            p.setFont(f);
+            p.setPen(QColor("#B98CFF"));
+            p.drawText(QRect(168, 20, 60, 30), Qt::AlignLeft, QStringLiteral("♪  ♫"));
+            p.drawText(QRect(150, 62, 40, 28), Qt::AlignLeft, QStringLiteral("♬"));
+        } else if (m_mood == Swim) {
+            p.setPen(QPen(QColor(110, 190, 255, 170), 3, Qt::SolidLine, Qt::RoundCap));
+            p.drawArc(QRectF(34, 204, 172, 24), 0, 180 * 16);
+            p.drawArc(QRectF(58, 218, 124, 18), 0, 180 * 16);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(150, 215, 255, 150));
+            p.drawEllipse(QRectF(186, 118, 10, 10));
+            p.drawEllipse(QRectF(200, 96, 6, 6));
+        } else if (m_mood == Mischief) {
+            QFont f(QStringLiteral("Segoe UI Emoji"));
+            f.setPixelSize(24);
+            p.setFont(f);
+            p.setPen(QColor("#F2C14E"));
+            p.drawText(QRect(166, 20, 60, 36), Qt::AlignLeft, QStringLiteral("😜"));
+        } else if (m_mood == Typing) {
+            QFont f(QStringLiteral("Segoe UI Symbol"));
+            f.setPixelSize(20);
+            p.setFont(f);
+            p.setPen(QColor("#B9A7FF"));
+            p.drawText(QRect(160, 22, 70, 30), Qt::AlignLeft, QStringLiteral("⌨ …"));
+        } else if (m_mood == CoverEyes) {
+            QFont f(QStringLiteral("Segoe UI Emoji"));
+            f.setPixelSize(22);
+            p.setFont(f);
+            p.setPen(QColor("#C9A27E"));
+            p.drawText(QRect(166, 20, 60, 36), Qt::AlignLeft, QStringLiteral("🙈"));
         }
 
         // 气泡
@@ -383,8 +495,14 @@ protected:
     {
         if (event->button() == Qt::LeftButton) {
             m_dragging = true;
+            m_dragMoved = false;
+            m_pressPos = event->position().toPoint();
+            m_dockHideTimer.stop();
+            undock();
             m_mood = Idle;
             m_bob = 0;
+            m_tilt = 0;
+            m_scale = 1.0;
             m_actionTicks = 0;
             m_nextActionTicks = 80;
             m_showBubble = true;
@@ -394,6 +512,8 @@ protected:
         } else if (event->button() == Qt::RightButton) {
             m_mood = Idle;
             m_bob = 0;
+            m_tilt = 0;
+            m_scale = 1.0;
             m_nextActionTicks = 80;
             showMenu(event->globalPosition().toPoint());
             event->accept();
@@ -405,6 +525,9 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override
     {
         if (m_dragging) {
+            if ((event->position().toPoint() - m_pressPos).manhattanLength() > 4) {
+                m_dragMoved = true;
+            }
             move(event->globalPosition().toPoint() - m_dragOffset);
             update();
             event->accept();
@@ -419,8 +542,17 @@ protected:
             m_dragging = false;
             m_mood = Idle;
             m_bob = 0;
+            m_tilt = 0;
+            m_scale = 1.0;
             m_actionTicks = 0;
             m_nextActionTicks = 80;
+
+            if (!m_dragMoved) {
+                m_showBubble = true;
+                update();
+                event->accept();
+                return;
+            }
 
             // 桌宠在自己的窗口上；先隐藏，才能用 WindowFromPoint 找到下面的聊天窗口
             hide();
@@ -433,7 +565,15 @@ protected:
                 SearchDialog dlg(this, chat);
                 dlg.exec();
             } else {
-                update();
+                const QRect area = availableArea();
+                if (frameGeometry().left() <= area.left() + 24) {
+                    dockTo(-1);
+                } else if (frameGeometry().right() >= area.right() - 24) {
+                    dockTo(1);
+                } else {
+                    undock();
+                    update();
+                }
             }
             event->accept();
         } else {
@@ -472,80 +612,260 @@ private slots:
         return s ? s->availableGeometry() : QRect(0, 0, 1280, 720);
     }
 
+    void animateDockTo(int targetX)
+    {
+        m_dockTargetX = targetX;
+        m_dockAnimating = true;
+    }
+
+    void dockTo(int side)
+    {
+        const QRect area = availableArea();
+        m_dockSide = side;
+        m_dockY = qBound(area.top() + 8, y(), area.bottom() - height() - 8);
+        if (side < 0) {
+            m_dockShownX = area.left() + 8;
+            m_dockHiddenX = area.left() - width() + 34;
+        } else {
+            m_dockShownX = area.right() - width() - 8;
+            m_dockHiddenX = area.right() - 34;
+        }
+        m_mood = Idle;
+        m_bob = 0;
+        m_tilt = 0;
+        m_scale = 1.0;
+        m_dockAt = QDateTime::currentMSecsSinceEpoch();
+        m_dockHoverLocked = true;
+        move(x(), m_dockY);
+        animateDockTo(m_dockHiddenX);
+        update();
+    }
+
+    void undock()
+    {
+        m_dockSide = 0;
+        m_dockAnimating = false;
+        m_dockHoverLocked = false;
+        m_dockHideTimer.stop();
+    }
+
+    void enterEvent(QEnterEvent *) override
+    {
+        if (m_dockSide != 0) {
+            if (m_dockHoverLocked
+                || QDateTime::currentMSecsSinceEpoch() - m_dockAt < 600) {
+                return;
+            }
+            m_dockHideTimer.stop();
+            animateDockTo(m_dockShownX);
+            update();
+        }
+    }
+
+    void leaveEvent(QEvent *) override
+    {
+        if (m_dockSide != 0 && !m_dragging) {
+            m_dockHoverLocked = false;
+            m_dockHideTimer.start(650);
+        }
+    }
+
     void goIdle()
     {
         m_mood = Idle;
         m_bob = 0;
+        m_tilt = 0;
+        m_scale = 1.0;
         m_actionTicks = 0;
         m_nextActionTicks = 60 + QRandomGenerator::global()->bounded(120);
     }
 
     void chooseActivity()
     {
-        const QRect area = availableArea();
         const int r = QRandomGenerator::global()->bounded(100);
-        if (r < 55) {
-            const int minX = area.left() + 10;
-            const int maxX = qMax(minX, area.right() - width() - 10);
-            const int minY = qMax(area.top() + 40, area.bottom() - height() - 220);
-            const int maxY = qMax(minY, area.bottom() - height() - 16);
-            m_target = QPoint(
-                minX + QRandomGenerator::global()->bounded(maxX - minX + 1),
-                minY + QRandomGenerator::global()->bounded(maxY - minY + 1));
-            m_facingLeft = m_target.x() < x();
-            m_mood = Walk;
-            m_actionTicks = 260;
-        } else if (r < 70) {
-            m_mood = Nap;
-            m_bob = 0;
-            m_actionTicks = 90 + QRandomGenerator::global()->bounded(110);
-            m_showBubble = false;
-        } else if (r < 85) {
-            m_mood = Play;
-            m_actionTicks = 30;
-            m_showBubble = false;
-        } else {
-            m_mood = Look;
-            m_facingLeft = !m_facingLeft;
-            m_actionTicks = 18;
-            m_bob = 0;
+        if (r < 34) startWalk(4, 240);
+        else if (r < 48) startWalk(8, 180);       // 跑步
+        else if (r < 61) startDance();
+        else if (r < 71) startSwim();
+        else if (r < 84) startSleep();
+        else if (r < 92) startLook();
+        else startMischief();
+    }
+
+    void startWalk(int speed, int ticks)
+    {
+        const QRect area = availableArea();
+        const int minX = area.left() + 10;
+        const int maxX = qMax(minX, area.right() - width() - 10);
+        const int minY = qMax(area.top() + 40, area.bottom() - height() - 240);
+        const int maxY = qMax(minY, area.bottom() - height() - 16);
+        m_target = QPoint(
+            minX + QRandomGenerator::global()->bounded(maxX - minX + 1),
+            minY + QRandomGenerator::global()->bounded(maxY - minY + 1));
+        m_facingLeft = m_target.x() < x();
+        m_walkSpeed = speed;
+        m_mood = (speed > 4) ? Run : Walk;
+        m_actionTicks = ticks;
+        m_showBubble = false;
+    }
+
+    void startDance()
+    {
+        m_mood = Dance;
+        m_actionTicks = 55 + QRandomGenerator::global()->bounded(35);
+        m_showBubble = false;
+    }
+
+    void startSwim()
+    {
+        m_mood = Swim;
+        m_actionTicks = 75 + QRandomGenerator::global()->bounded(45);
+        m_showBubble = false;
+    }
+
+    void startSleep()
+    {
+        m_mood = Sleep;
+        m_actionTicks = 110 + QRandomGenerator::global()->bounded(100);
+        m_showBubble = false;
+    }
+
+    void startMischief()
+    {
+        m_mood = Mischief;
+        m_actionTicks = 30;
+        m_showBubble = false;
+    }
+
+    void startLook()
+    {
+        m_mood = Look;
+        m_facingLeft = !m_facingLeft;
+        m_actionTicks = 18;
+        m_bob = 0;
+        m_tilt = 0;
+        m_scale = 1.0;
+    }
+
+    void onUserTyping()
+    {
+        if (m_dragging || !m_keyboardReact) return;
+        m_mood = Typing;
+        m_actionTicks = 22;
+        m_tilt = 0;
+        m_scale = 1.0;
+        m_showBubble = false;
+        update();
+    }
+
+    void triggerActivity(const QString &name)
+    {
+        if (name == QStringLiteral("walk")) startWalk(4, 240);
+        else if (name == QStringLiteral("run")) startWalk(8, 180);
+        else if (name == QStringLiteral("dance")) startDance();
+        else if (name == QStringLiteral("swim")) startSwim();
+        else if (name == QStringLiteral("sleep")) startSleep();
+        else if (name == QStringLiteral("mischief")) startMischief();
+        else if (name == QStringLiteral("cover")) {
+            m_mood = CoverEyes;
+            m_actionTicks = 40;
+            m_tilt = 0;
+            m_scale = 1.0;
         }
     }
 
     void updateBehavior()
     {
+        if (m_dockAnimating) {
+            const int dx = m_dockTargetX - x();
+            if (qAbs(dx) <= 18) {
+                move(m_dockTargetX, y());
+                m_dockAnimating = false;
+            } else {
+                move(x() + qBound(-18, dx, 18), y());
+            }
+            return;
+        }
+        if (m_dockSide != 0) {
+            m_bob = 0;
+            m_tilt = 0;
+            m_scale = 1.0;
+            return;
+        }
+
         if (m_mood == Idle) {
             if (--m_nextActionTicks <= 0) chooseActivity();
             return;
         }
 
-        if (m_mood == Walk) {
+        if (m_mood == Walk || m_mood == Run) {
             const int dx = m_target.x() - x();
             const int dy = m_target.y() - y();
-            if ((qAbs(dx) <= 4 && qAbs(dy) <= 3) || --m_actionTicks <= 0) {
+            if ((qAbs(dx) <= m_walkSpeed && qAbs(dy) <= 3) || --m_actionTicks <= 0) {
                 goIdle();
                 return;
             }
             m_facingLeft = dx < 0;
-            move(x() + qBound(-4, dx, 4), y() + qBound(-2, dy, 2));
-            m_bob = 2.0 * qSin(m_tick / 2.0);
+            move(x() + qBound(-m_walkSpeed, dx, m_walkSpeed),
+                 y() + qBound(-3, dy, 3));
+            m_bob = (m_walkSpeed > 4 ? 3.0 : 2.0) * qSin(m_tick / 2.0);
+            m_tilt = dx < 0 ? -4.0 : 4.0;
+            m_scale = 1.0;
             return;
         }
 
-        if (m_mood == Nap) {
-            m_bob = 0;
+        if (m_mood == Dance) {
+            m_bob = -qAbs(qSin(m_tick / 3.0)) * 9.0;
+            m_tilt = qSin(m_tick / 3.0) * 10.0;
+            m_scale = 1.0 + 0.015 * qSin(m_tick / 2.0);
             if (--m_actionTicks <= 0) goIdle();
             return;
         }
 
-        if (m_mood == Play) {
-            m_bob = -qAbs(qSin(m_tick / 2.5)) * 10.0;
+        if (m_mood == Swim) {
+            m_bob = qSin(m_tick / 4.0) * 6.0;
+            m_tilt = qSin(m_tick / 6.0) * 4.0;
+            m_scale = 0.96;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == Sleep) {
+            m_bob = 0;
+            m_tilt = -3.0;
+            m_scale = 0.97;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == Mischief) {
+            m_bob = -qAbs(qSin(m_tick / 2.0)) * 5.0;
+            m_tilt = qSin(m_tick / 2.0) * 9.0;
+            m_scale = 1.0 + 0.03 * qAbs(qSin(m_tick / 2.0));
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == Typing) {
+            m_tilt = qSin(m_tick * 2.2) * 1.8;
+            m_bob = qSin(m_tick * 2.2) * 1.5;
+            m_scale = 1.0;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == CoverEyes) {
+            m_tilt = 0;
+            m_bob = 0;
+            m_scale = 1.0;
             if (--m_actionTicks <= 0) goIdle();
             return;
         }
 
         if (m_mood == Look) {
             m_bob = 0;
+            m_tilt = 0;
+            m_scale = 1.0;
             if (--m_actionTicks <= 0) goIdle();
         }
     }
@@ -619,6 +939,27 @@ private:
             dlg.exec();
         });
 
+        QMenu *funMenu = menu->addMenu(QStringLiteral("互动"));
+        auto addFun = [this, funMenu](const QString &label, const QString &id) {
+            QAction *act = funMenu->addAction(label);
+            connect(act, &QAction::triggered, this, [this, id]() { triggerActivity(id); });
+        };
+        addFun(QStringLiteral("散步"), QStringLiteral("walk"));
+        addFun(QStringLiteral("跑步"), QStringLiteral("run"));
+        addFun(QStringLiteral("跳舞"), QStringLiteral("dance"));
+        addFun(QStringLiteral("游泳"), QStringLiteral("swim"));
+        addFun(QStringLiteral("睡觉"), QStringLiteral("sleep"));
+        addFun(QStringLiteral("淘气"), QStringLiteral("mischief"));
+        funMenu->addSeparator();
+        addFun(QStringLiteral("捂眼（密码）"), QStringLiteral("cover"));
+        QAction *kbReact = funMenu->addAction(QStringLiteral("键盘互动（不读取内容）"));
+        kbReact->setCheckable(true);
+        kbReact->setChecked(m_keyboardReact);
+        connect(kbReact, &QAction::toggled, this, [this](bool on) {
+            m_keyboardReact = on;
+            QSettings().setValue(QStringLiteral("pet/keyboardReact"), on);
+        });
+
         menu->addSeparator();
         QAction *settingsAct = menu->addAction(QStringLiteral("设置…"));
         connect(settingsAct, &QAction::triggered, this, [this]() {
@@ -682,15 +1023,31 @@ private:
         menu.exec(pos);
     }
 
-    enum Mood { Idle, Walk, Nap, Play, Look };
+    enum Mood { Idle, Walk, Run, Dance, Swim, Sleep, Mischief, Look, Typing, CoverEyes };
     Mood m_mood = Idle;
     QPoint m_target;
     int m_actionTicks = 0;
     int m_nextActionTicks = 60;
+    int m_walkSpeed = 4;
+    bool m_keyboardReact = true;
     bool m_facingLeft = false;
     qreal m_bob = 0.0;
+    qreal m_tilt = 0.0;
+    qreal m_scale = 1.0;
+    KeyboardWatcher m_keyboard;
 
     QTimer m_timer;
+    QTimer m_dockHideTimer;
+    int m_dockSide = 0; // -1 左, +1 右
+    int m_dockShownX = 0;
+    int m_dockHiddenX = 0;
+    int m_dockTargetX = 0;
+    int m_dockY = 0;
+    bool m_dockAnimating = false;
+    qint64 m_dockAt = 0;
+    bool m_dockHoverLocked = false;
+    QPoint m_pressPos;
+    bool m_dragMoved = false;
     QSystemTrayIcon *m_tray = nullptr;
     QPointer<QuickSearch> m_quickSearch;
     bool m_dragging = false;
