@@ -717,7 +717,10 @@ private slots:
         else if (m_mood == Dance) every = 2;
         else if (m_mood == Swim) every = 3;
         else if (m_mood == Sleep) every = 5;
-        if (m_tick % every == 0) ++m_animFrame;
+        if (m_tick % every == 0) {
+            // 跑步用更快的帧切换，和走路区分开。
+            m_animFrame += (m_mood == Run) ? 2 : 1;
+        }
         m_breath = 1.0 + 0.018 * qSin(m_tick / 11.0);
         m_blink = (m_tick % 38) < 3;
         if (!m_dragging) updateBehavior();
