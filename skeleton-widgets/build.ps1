@@ -98,7 +98,12 @@ foreach ($dll in @('libgcc_s_seh-1.dll','libstdc++-6.dll','libwinpthread-1.dll')
 Copy-Item -LiteralPath (Join-Path $here 'app.ico') -Destination $dist -Force
 $assets = Join-Path $here 'assets\pet3d'
 if (Test-Path -LiteralPath $assets) {
-    Copy-Item -LiteralPath $assets -Destination (Join-Path $dist 'assets') -Recurse -Force
+    $assetDest = Join-Path $dist 'assets\pet3d'
+    if (Test-Path -LiteralPath $assetDest) {
+        Remove-Item -LiteralPath $assetDest -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $assetDest -Force | Out-Null
+    Copy-Item -Path (Join-Path $assets '*') -Destination $assetDest -Force
 }
 foreach ($name in @('README.txt','NOTICE.txt')) {
     $src = Join-Path $here $name

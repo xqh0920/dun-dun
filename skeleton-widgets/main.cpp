@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QPointer>
 #include <QPixmap>
+#include <QRandomGenerator>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QVector>
@@ -266,10 +267,15 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
 
-        // 呼吸
+        p.save();
+        // 呼吸 + 走路上下浮动
         p.translate(width() / 2.0, height() / 2.0);
         p.scale(m_breath, m_breath);
-        p.translate(-width() / 2.0, -height() / 2.0);
+        p.translate(-width() / 2.0, -height() / 2.0 + m_bob);
+        if (m_facingLeft) {
+            p.translate(width(), 0);
+            p.scale(-1, 1);
+        }
 
         if (!m_frames.isEmpty()) {
             p.setRenderHint(QPainter::SmoothPixmapTransform, true);
@@ -342,6 +348,17 @@ protected:
             p.drawEllipse(QRectF(82, 175, 28, 18));
             p.drawEllipse(QRectF(130, 175, 28, 18));
         }
+        p.restore();
+
+        if (m_mood == Nap) {
+            QFont zfont(QStringLiteral("Microsoft YaHei"));
+            zfont.setPixelSize(15);
+            zfont.setBold(true);
+            p.setFont(zfont);
+            p.setPen(QColor("#8B7CFF"));
+            p.drawText(QRect(174, 26, 52, 28), Qt::AlignLeft | Qt::AlignVCenter,
+                       QStringLiteral("Z z z"));
+        }
 
         // 气泡
         if (m_showBubble || m_dragging) {
@@ -366,11 +383,18 @@ protected:
     {
         if (event->button() == Qt::LeftButton) {
             m_dragging = true;
+            m_mood = Idle;
+            m_bob = 0;
+            m_actionTicks = 0;
+            m_nextActionTicks = 80;
             m_showBubble = true;
             m_dragOffset = event->globalPosition().toPoint() - frameGeometry().topLeft();
             update();
             event->accept();
         } else if (event->button() == Qt::RightButton) {
+            m_mood = Idle;
+            m_bob = 0;
+            m_nextActionTicks = 80;
             showMenu(event->globalPosition().toPoint());
             event->accept();
         } else {
@@ -393,6 +417,10 @@ protected:
     {
         if (event->button() == Qt::LeftButton) {
             m_dragging = false;
+            m_mood = Idle;
+            m_bob = 0;
+            m_actionTicks = 0;
+            m_nextActionTicks = 80;
 
             // 桌宠在自己的窗口上；先隐藏，才能用 WindowFromPoint 找到下面的聊天窗口
             hide();
@@ -433,7 +461,93 @@ private slots:
         }
         m_breath = 1.0 + 0.018 * qSin(m_tick / 11.0);
         m_blink = (m_tick % 38) < 3;
+        if (!m_dragging) updateBehavior();
         update();
+    }
+
+    QRect availableArea() const
+    {
+        QScreen *s = screen();
+        if (!s) s = QGuiApplication::primaryScreen();
+        return s ? s->availableGeometry() : QRect(0, 0, 1280, 720);
+    }
+
+    void goIdle()
+    {
+        m_mood = Idle;
+        m_bob = 0;
+        m_actionTicks = 0;
+        m_nextActionTicks = 60 + QRandomGenerator::global()->bounded(120);
+    }
+
+    void chooseActivity()
+    {
+        const QRect area = availableArea();
+        const int r = QRandomGenerator::global()->bounded(100);
+        if (r < 55) {
+            const int minX = area.left() + 10;
+            const int maxX = qMax(minX, area.right() - width() - 10);
+            const int minY = qMax(area.top() + 40, area.bottom() - height() - 220);
+            const int maxY = qMax(minY, area.bottom() - height() - 16);
+            m_target = QPoint(
+                minX + QRandomGenerator::global()->bounded(maxX - minX + 1),
+                minY + QRandomGenerator::global()->bounded(maxY - minY + 1));
+            m_facingLeft = m_target.x() < x();
+            m_mood = Walk;
+            m_actionTicks = 260;
+        } else if (r < 70) {
+            m_mood = Nap;
+            m_bob = 0;
+            m_actionTicks = 90 + QRandomGenerator::global()->bounded(110);
+            m_showBubble = false;
+        } else if (r < 85) {
+            m_mood = Play;
+            m_actionTicks = 30;
+            m_showBubble = false;
+        } else {
+            m_mood = Look;
+            m_facingLeft = !m_facingLeft;
+            m_actionTicks = 18;
+            m_bob = 0;
+        }
+    }
+
+    void updateBehavior()
+    {
+        if (m_mood == Idle) {
+            if (--m_nextActionTicks <= 0) chooseActivity();
+            return;
+        }
+
+        if (m_mood == Walk) {
+            const int dx = m_target.x() - x();
+            const int dy = m_target.y() - y();
+            if ((qAbs(dx) <= 4 && qAbs(dy) <= 3) || --m_actionTicks <= 0) {
+                goIdle();
+                return;
+            }
+            m_facingLeft = dx < 0;
+            move(x() + qBound(-4, dx, 4), y() + qBound(-2, dy, 2));
+            m_bob = 2.0 * qSin(m_tick / 2.0);
+            return;
+        }
+
+        if (m_mood == Nap) {
+            m_bob = 0;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == Play) {
+            m_bob = -qAbs(qSin(m_tick / 2.5)) * 10.0;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
+        if (m_mood == Look) {
+            m_bob = 0;
+            if (--m_actionTicks <= 0) goIdle();
+        }
     }
 
     void loadFrames()
@@ -567,6 +681,14 @@ private:
         }
         menu.exec(pos);
     }
+
+    enum Mood { Idle, Walk, Nap, Play, Look };
+    Mood m_mood = Idle;
+    QPoint m_target;
+    int m_actionTicks = 0;
+    int m_nextActionTicks = 60;
+    bool m_facingLeft = false;
+    qreal m_bob = 0.0;
 
     QTimer m_timer;
     QSystemTrayIcon *m_tray = nullptr;
