@@ -1,5 +1,6 @@
 #include "quicksearch.h"
 
+#include "aidialog.h"
 #include "searchdialog.h"
 
 #include <QApplication>
@@ -14,8 +15,10 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QDrag>
+#include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
+#include <QMessageBox>
 #include <QFontMetrics>
 #include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
@@ -997,6 +1000,18 @@ void QuickSearch::showContextMenu(const QPoint &pos)
     QAction *openAct = menu.addAction(QStringLiteral("打开"));
     QAction *revealAct = menu.addAction(QStringLiteral("打开所在文件夹"));
     QAction *copyAct = menu.addAction(QStringLiteral("复制路径"));
+
+    static const QStringList textExts = {
+        QStringLiteral("txt"), QStringLiteral("md"), QStringLiteral("csv"),
+        QStringLiteral("json"), QStringLiteral("log"), QStringLiteral("ini"),
+        QStringLiteral("xml"), QStringLiteral("yml"), QStringLiteral("yaml")
+    };
+    QAction *aiAct = nullptr;
+    if (textExts.contains(QFileInfo(path).suffix().toLower())) {
+        menu.addSeparator();
+        aiAct = menu.addAction(QStringLiteral("AI 概括（仅发送选中文本）…"));
+    }
+
     QAction *chosen = menu.exec(m_list->viewport()->mapToGlobal(pos));
     if (chosen == openAct) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
@@ -1005,6 +1020,21 @@ void QuickSearch::showContextMenu(const QPoint &pos)
                                 QStringList() << (QStringLiteral("/select,") + QDir::toNativeSeparators(path)));
     } else if (chosen == copyAct) {
         QApplication::clipboard()->setText(path);
+    } else if (aiAct && chosen == aiAct) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            QMessageBox::warning(this, QStringLiteral("AI 概括"),
+                                 QStringLiteral("无法读取该文件。"));
+            return;
+        }
+        const QString text = QString::fromUtf8(file.read(24000));
+        if (text.trimmed().isEmpty()) {
+            QMessageBox::information(this, QStringLiteral("AI 概括"),
+                                     QStringLiteral("文件为空或不是 UTF-8 文本。"));
+            return;
+        }
+        AiPreviewDialog dlg(path, text, this);
+        dlg.exec();
     }
 }
 

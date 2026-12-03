@@ -1,4 +1,5 @@
 #include "settingsdialog.h"
+#include "aikeystore.h"
 #include "version.h"
 
 #include <QCheckBox>
@@ -143,9 +144,32 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_aiProvider->setCurrentIndex(aiProviderIndex >= 0 ? aiProviderIndex : 0);
     m_aiProvider->setEnabled(m_aiEnabled->isChecked());
 
+    m_aiKey = new QLineEdit(this);
+    m_aiKey->setEchoMode(QLineEdit::Password);
+    m_aiKey->setPlaceholderText(QStringLiteral("粘贴新的 DeepSeek API Key（留空=保持不变）"));
+    m_aiKeyStatus = new QLabel(this);
+    m_aiKeyStatus->setWordWrap(true);
+    m_aiKeyStatus->setStyleSheet(QStringLiteral("color:#777385;"));
+    QString existingKey;
+    if (AiKeyStore::load(&existingKey) && !existingKey.isEmpty()) {
+        m_aiKeyStatus->setText(QStringLiteral("已保存 API Key（Windows Credential Manager）"));
+    } else {
+        m_aiKeyStatus->setText(QStringLiteral("未保存 API Key"));
+    }
+    connect(m_aiKey, &QLineEdit::textChanged, this, [this]() { m_aiKeyClear = false; });
+    auto *clearKey = new QPushButton(QStringLiteral("清除 Key"), this);
+    connect(clearKey, &QPushButton::clicked, this, [this]() {
+        m_aiKeyClear = true;
+        m_aiKey->clear();
+        m_aiKeyStatus->setText(QStringLiteral("保存设置后清除 API Key"));
+    });
+    auto *keyRow = new QHBoxLayout;
+    keyRow->addWidget(m_aiKey, 1);
+    keyRow->addWidget(clearKey);
+
     auto *aiHint = new QLabel(
-        QStringLiteral("当前阶段只提供本地自然语言搜索规则，不联网、不读取微信聊天。\n"
-                       "以后接 DeepSeek 时：发送前预览、API key 存 Windows Credential Manager、可随时关闭。"), this);
+        QStringLiteral("DeepSeek 只在“AI 概括”预览确认后发送；不读取微信聊天。\n"
+                       "key 存在 Windows Credential Manager，不写入 QSettings/日志。"), this);
     aiHint->setWordWrap(true);
     aiHint->setStyleSheet(QStringLiteral("color:#777385;"));
 
@@ -184,6 +208,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     form->addRow(QStringLiteral("缓存目录"), cacheRow);
     form->addRow(QStringLiteral("AI 辅助"), m_aiEnabled);
     form->addRow(QStringLiteral("AI Provider"), m_aiProvider);
+    form->addRow(QStringLiteral("DeepSeek API Key"), keyRow);
+    form->addRow(QString(), m_aiKeyStatus);
     form->addRow(QString(), aiHint);
 
     auto *hint = new QLabel(
@@ -214,6 +240,16 @@ void SettingsDialog::accept()
     settings.setValue(QStringLiteral("ai/enabled"), m_aiEnabled->isChecked());
     settings.setValue(QStringLiteral("ai/provider"), m_aiProvider->currentData().toString());
     settings.sync();
+
+    if (m_aiKeyClear) {
+        AiKeyStore::clear();
+    } else if (!m_aiKey->text().trimmed().isEmpty()) {
+        if (!AiKeyStore::save(m_aiKey->text().trimmed())) {
+            QMessageBox::warning(this, QStringLiteral("保存失败"),
+                                 QStringLiteral("无法写入 Windows Credential Manager；"
+                                                "API Key 未保存。"));
+        }
+    }
 
     QSettings run = autostartSettings();
     if (m_autostart->isChecked()) {

@@ -30,5 +30,8 @@ private:
     QLineEdit *m_cache = nullptr;
     QCheckBox *m_aiEnabled = nullptr;
     QComboBox *m_aiProvider = nullptr;
+    QLineEdit *m_aiKey = nullptr;
+    QLabel *m_aiKeyStatus = nullptr;
     bool m_aiToggling = false;
+    bool m_aiKeyClear = false;
 };
