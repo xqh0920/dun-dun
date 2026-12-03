@@ -133,6 +133,9 @@
 | [docs/14-SignPath申请.md](docs/14-SignPath申请.md) | SignPath Foundation 免费签名：资格、材料、申请步骤、CI 模板 |
 | [docs/15-个人自签名.md](docs/15-个人自签名.md) | 个人使用：自签名证书 + 本机信任 + 限制 |
 | [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) / [PRIVACY.md](PRIVACY.md) | SignPath 必需的签名政策与隐私声明 |
+| [README.en.md](README.en.md) | English overview / security notes |
+| [SECURITY.md](SECURITY.md) | 安全问题私密报告方式与数据边界 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 构建、测试、PR 与安全规则 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本更新记录（当前 0.1.0） |
 | [PUBLISH_CHECKLIST.md](PUBLISH_CHECKLIST.md) | 公开仓库/Release/SignPath 发布清单 |
 | [docs/16-GitHub公开仓库小白教程.md](docs/16-GitHub公开仓库小白教程.md) | 从零创建 Public 仓库（GitHub Desktop / 命令行） |
