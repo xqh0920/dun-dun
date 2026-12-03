@@ -812,15 +812,40 @@ private slots:
     void chooseActivity()
     {
         const int r = QRandomGenerator::global()->bounded(100);
-        if (r < 30) startWalk(4, 240);
-        else if (r < 42) startWalk(8, 180);       // 跑步
-        else if (r < 54) startDance();
-        else if (r < 64) startSwim();
-        else if (r < 76) startSleep();
-        else if (r < 83) startLook();
-        else if (r < 90) startStretch();
-        else if (r < 95) startSpin();
-        else startMischief();
+        if (r < 26) startWalk(4, 240);
+        else if (r < 36) startWalk(8, 180);       // 跑步
+        else if (r < 46) startDance();
+        else if (r < 54) startSwim();
+        else if (r < 64) startSleep();
+        else if (r < 70) startLook();
+        else if (r < 76) startStretch();
+        else if (r < 81) startSpin();
+        else if (r < 96) {
+            static const QStringList dailyClips = {
+                QStringLiteral("greet"), QStringLiteral("happy"),
+                QStringLiteral("shy"), QStringLiteral("cheer"),
+                QStringLiteral("bounce"), QStringLiteral("yawn"),
+                QStringLiteral("thinking"), QStringLiteral("relieved"),
+                QStringLiteral("celebrate"), QStringLiteral("search")
+            };
+            const int i = QRandomGenerator::global()->bounded(dailyClips.size());
+            startClip(dailyClips.at(i), 65);
+        } else {
+            startMischief();
+        }
+    }
+
+    void startClip(const QString &name, int ticks)
+    {
+        if (!m_clips.contains(name)) return;
+        m_mood = Clip;
+        m_clipName = name;
+        m_animFrame = 0;
+        m_actionTicks = ticks;
+        m_bob = 0;
+        m_tilt = 0;
+        m_scale = 1.0;
+        m_showBubble = false;
     }
 
     void startWalk(int speed, int ticks)
@@ -904,6 +929,11 @@ private slots:
     {
         if (m_dragging || !m_keyboardReact) return;
         m_autoSleeping = false;
+        if (m_mood == Typing) {
+            // 连续输入只延长打字状态，不要每按一键重置帧，否则会闪。
+            m_actionTicks = 22;
+            return;
+        }
         m_mood = Typing;
         m_animFrame = 0;
         m_actionTicks = 22;
