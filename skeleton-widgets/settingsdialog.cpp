@@ -131,6 +131,43 @@ SettingsDialog::SettingsDialog(QWidget *parent)
         "<a href=\"https://github.com/IvenKooLab/desktop-pet\">IvenKooLab/desktop-pet</a>"
         "，MIT；本项目为非官方集成。"));
 
+    m_aiEnabled = new QCheckBox(QStringLiteral("启用 AI 辅助（默认关闭）"), this);
+    m_aiEnabled->setChecked(QSettings().value(QStringLiteral("ai/enabled"), false).toBool());
+    m_aiEnabled->setToolTip(QStringLiteral("AI 默认关闭；发送前必须预览；不读取微信聊天内容"));
+
+    m_aiProvider = new QComboBox(this);
+    m_aiProvider->addItem(QStringLiteral("本地规则（不上传）"), QStringLiteral("local"));
+    m_aiProvider->addItem(QStringLiteral("DeepSeek（预留，未启用网络）"), QStringLiteral("deepseek"));
+    const int aiProviderIndex = m_aiProvider->findData(
+        QSettings().value(QStringLiteral("ai/provider"), QStringLiteral("local")).toString());
+    m_aiProvider->setCurrentIndex(aiProviderIndex >= 0 ? aiProviderIndex : 0);
+    m_aiProvider->setEnabled(m_aiEnabled->isChecked());
+
+    auto *aiHint = new QLabel(
+        QStringLiteral("当前阶段只提供本地自然语言搜索规则，不联网、不读取微信聊天。\n"
+                       "以后接 DeepSeek 时：发送前预览、API key 存 Windows Credential Manager、可随时关闭。"), this);
+    aiHint->setWordWrap(true);
+    aiHint->setStyleSheet(QStringLiteral("color:#777385;"));
+
+    connect(m_aiEnabled, &QCheckBox::toggled, this, [this](bool on) {
+        if (m_aiToggling) return;
+        if (on && !QSettings().value(QStringLiteral("ai/consent"), false).toBool()) {
+            const auto answer = QMessageBox::question(
+                this, QStringLiteral("AI 隐私确认"),
+                QStringLiteral("AI 默认关闭。启用后仍不会读取微信聊天内容，"
+                               "也不会在没有预览的情况下上传文件。\n\n是否启用？"),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            if (answer != QMessageBox::Yes) {
+                m_aiToggling = true;
+                m_aiEnabled->setChecked(false);
+                m_aiToggling = false;
+                return;
+            }
+            QSettings().setValue(QStringLiteral("ai/consent"), true);
+        }
+        m_aiProvider->setEnabled(on);
+    });
+
     auto *versionRow = new QHBoxLayout;
     versionRow->addWidget(versionLabel, 1);
     versionRow->addWidget(changelog);
@@ -145,6 +182,9 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     form->addRow(QStringLiteral("索引过期提醒"), m_indexStaleDays);
     form->addRow(QString(), m_autostart);
     form->addRow(QStringLiteral("缓存目录"), cacheRow);
+    form->addRow(QStringLiteral("AI 辅助"), m_aiEnabled);
+    form->addRow(QStringLiteral("AI Provider"), m_aiProvider);
+    form->addRow(QString(), aiHint);
 
     auto *hint = new QLabel(
         QStringLiteral("快捷键修改后立即生效；主题对下一次/已打开的快速搜索都会生效。\n"
@@ -171,6 +211,8 @@ void SettingsDialog::accept()
     settings.setValue(QStringLiteral("quarantine/reminderGB"), m_reminderGB->value());
     settings.setValue(QStringLiteral("quarantine/retentionDays"), m_retention->value());
     settings.setValue(QStringLiteral("index/staleDays"), m_indexStaleDays->value());
+    settings.setValue(QStringLiteral("ai/enabled"), m_aiEnabled->isChecked());
+    settings.setValue(QStringLiteral("ai/provider"), m_aiProvider->currentData().toString());
     settings.sync();
 
     QSettings run = autostartSettings();

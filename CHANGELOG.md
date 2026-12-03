@@ -14,6 +14,8 @@
 - 高 DPI / 多显示器：窗口换屏后重新吸附，搜索框按保存位置所在屏幕恢复
 - 增加 SignPath 签名 workflow 模板 `docs/signpath-workflow.yml`
 - 增加 `DOWNLOAD.md` 下载页（SignPath 申请要求）
+- 快速搜索支持本地自然语言条件：`图片`、`文档`、`最近7天`、`今天`、`上个月`、`>10MB`、`微信`、`QQ`
+- 设置增加 AI 辅助开关/Provider 占位；默认关闭，启用前有隐私确认；当前不联网
 
 ## 0.1.0
 

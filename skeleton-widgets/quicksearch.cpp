@@ -8,6 +8,9 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include <QMoveEvent>
+#include <QDate>
+#include <QDateTime>
+#include <QRegularExpression>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDrag>
@@ -245,7 +248,7 @@ QuickSearch::QuickSearch(QWidget *parent)
     auto *icon = new QLabel(QStringLiteral("⌕"), m_barFrame);
     icon->setFixedWidth(22);
     m_edit = new QLineEdit(m_barFrame);
-    m_edit->setPlaceholderText(QStringLiteral("搜索文件 / 图片 / 文件夹…"));
+    m_edit->setPlaceholderText(QStringLiteral("搜索文件… 试试：图片 最近7天 >10MB 微信"));
     m_edit->setClearButtonEnabled(true);
     m_count = new QLabel(QStringLiteral("0"), m_barFrame);
     m_count->setStyleSheet(QStringLiteral("color:#777385; font-size:11px;"));
@@ -707,19 +710,177 @@ void QuickSearch::refresh()
     if (!m_db) return;
 
     m_list->clear();
-    const QString query = m_edit->text().trimmed();
-    const QStringList exts = filterExtensions();
+    const QString raw = m_edit->text().trimmed();
+    QString textQuery;
+    QStringList exts = filterExtensions();
+    qint64 minSize = 0;
+    qint64 maxSize = 0;
+    qint64 fromMtime = 0;
+    qint64 toMtime = 0;
+    QString pathLike;
+
+    const QDateTime now = QDateTime::currentDateTime();
+    const QDate today = now.date();
+    const QRegularExpression sizeRe(
+        QStringLiteral("^(>=|>|<=|<|大于|小于|超过|至少|最多|不到)\\s*(\\d+(?:\\.\\d+)?)\\s*(KB|MB|GB|B|K|M|G)?$"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression aboveRe(
+        QStringLiteral("^(\\d+(?:\\.\\d+)?)\\s*(KB|MB|GB|B|K|M|G)?\\s*(以上|以下)$"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpression monthRe(QStringLiteral("^(\\d{4})-(\\d{2})$"));
+
+    const QStringList tokens = raw.split(QRegularExpression(QStringLiteral("\\s+")),
+                                        Qt::SkipEmptyParts);
+    for (const QString &token : tokens) {
+        const QString t = token.trimmed();
+        if (t.isEmpty()) continue;
+        bool recognized = false;
+
+        const QString lower = t.toLower();
+        if (lower == QStringLiteral("图片") || lower == QStringLiteral("照片")
+            || lower == QStringLiteral("image") || lower == QStringLiteral("photo")) {
+            if (m_filter == 0) exts = {QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                      QStringLiteral("png"), QStringLiteral("gif"),
+                                      QStringLiteral("bmp"), QStringLiteral("webp"),
+                                      QStringLiteral("heic"), QStringLiteral("tif"),
+                                      QStringLiteral("tiff")};
+            recognized = true;
+        } else if (lower == QStringLiteral("文档") || lower == QStringLiteral("document")) {
+            if (m_filter == 0) exts = {QStringLiteral("pdf"), QStringLiteral("doc"),
+                                      QStringLiteral("docx"), QStringLiteral("xls"),
+                                      QStringLiteral("xlsx"), QStringLiteral("ppt"),
+                                      QStringLiteral("pptx"), QStringLiteral("txt"),
+                                      QStringLiteral("md"), QStringLiteral("csv"),
+                                      QStringLiteral("rtf")};
+            recognized = true;
+        } else if (lower == QStringLiteral("视频") || lower == QStringLiteral("video")) {
+            if (m_filter == 0) exts = {QStringLiteral("mp4"), QStringLiteral("mov"),
+                                      QStringLiteral("mkv"), QStringLiteral("avi"),
+                                      QStringLiteral("wmv"), QStringLiteral("flv"),
+                                      QStringLiteral("webm"), QStringLiteral("m4v")};
+            recognized = true;
+        } else if (lower == QStringLiteral("音频") || lower == QStringLiteral("音乐")
+                   || lower == QStringLiteral("audio")) {
+            if (m_filter == 0) exts = {QStringLiteral("mp3"), QStringLiteral("wav"),
+                                      QStringLiteral("flac"), QStringLiteral("m4a"),
+                                      QStringLiteral("ogg"), QStringLiteral("aac")};
+            recognized = true;
+        } else if (lower == QStringLiteral("压缩包") || lower == QStringLiteral("archive")) {
+            if (m_filter == 0) exts = {QStringLiteral("zip"), QStringLiteral("rar"),
+                                      QStringLiteral("7z"), QStringLiteral("tar"),
+                                      QStringLiteral("gz"), QStringLiteral("bz2"),
+                                      QStringLiteral("xz")};
+            recognized = true;
+        } else if (lower == QStringLiteral("微信") || lower == QStringLiteral("wechat")) {
+            pathLike = QStringLiteral("%xwechat_files%");
+            recognized = true;
+        } else if (lower == QStringLiteral("qq")) {
+            pathLike = QStringLiteral("%Tencent Files%");
+            recognized = true;
+        }
+
+        if (!recognized) {
+            QRegularExpressionMatch m = sizeRe.match(t);
+            QString op;
+            QString unit;
+            double value = 0;
+            if (m.hasMatch()) {
+                op = m.captured(1);
+                value = m.captured(2).toDouble();
+                unit = m.captured(3);
+            } else {
+                m = aboveRe.match(t);
+                if (m.hasMatch()) {
+                    value = m.captured(1).toDouble();
+                    unit = m.captured(2);
+                    op = m.captured(3);
+                }
+            }
+            if (!op.isEmpty()) {
+                unit = unit.toUpper();
+                qint64 multiplier = 1;
+                if (unit.startsWith(QLatin1Char('K'))) multiplier = 1024LL;
+                else if (unit.startsWith(QLatin1Char('M'))) multiplier = 1024LL * 1024;
+                else if (unit.startsWith(QLatin1Char('G'))) multiplier = 1024LL * 1024 * 1024;
+                const qint64 bytes = static_cast<qint64>(value * multiplier);
+                if (op == QStringLiteral(">") || op == QStringLiteral(">=")
+                    || op == QStringLiteral("大于") || op == QStringLiteral("超过")
+                    || op == QStringLiteral("至少") || op == QStringLiteral("以上")) {
+                    minSize = bytes;
+                } else {
+                    maxSize = bytes;
+                }
+                recognized = true;
+            }
+        }
+
+        if (!recognized) {
+            if (lower == QStringLiteral("今天")) {
+                fromMtime = today.startOfDay().toSecsSinceEpoch();
+                toMtime = now.toSecsSinceEpoch();
+                recognized = true;
+            } else if (lower == QStringLiteral("昨天")) {
+                const QDate yesterday = today.addDays(-1);
+                fromMtime = yesterday.startOfDay().toSecsSinceEpoch();
+                toMtime = today.startOfDay().toSecsSinceEpoch();
+                recognized = true;
+            } else if (lower == QStringLiteral("最近7天")
+                       || lower == QStringLiteral("最近一周")) {
+                fromMtime = now.addDays(-7).toSecsSinceEpoch();
+                toMtime = now.toSecsSinceEpoch();
+                recognized = true;
+            } else if (lower == QStringLiteral("最近30天")
+                       || lower == QStringLiteral("最近一个月")) {
+                fromMtime = now.addDays(-30).toSecsSinceEpoch();
+                toMtime = now.toSecsSinceEpoch();
+                recognized = true;
+            } else if (lower == QStringLiteral("本月")) {
+                fromMtime = QDate(today.year(), today.month(), 1).startOfDay().toSecsSinceEpoch();
+                toMtime = now.toSecsSinceEpoch();
+                recognized = true;
+            } else if (lower == QStringLiteral("上个月")) {
+                const QDate thisMonth(today.year(), today.month(), 1);
+                const QDate lastMonth = thisMonth.addMonths(-1);
+                fromMtime = lastMonth.startOfDay().toSecsSinceEpoch();
+                toMtime = thisMonth.startOfDay().toSecsSinceEpoch();
+                recognized = true;
+            } else if (lower == QStringLiteral("今年")) {
+                fromMtime = QDate(today.year(), 1, 1).startOfDay().toSecsSinceEpoch();
+                toMtime = now.toSecsSinceEpoch();
+                recognized = true;
+            } else {
+                const QRegularExpressionMatch month = monthRe.match(t);
+                if (month.hasMatch()) {
+                    const QDate start(month.captured(1).toInt(), month.captured(2).toInt(), 1);
+                    fromMtime = start.startOfDay().toSecsSinceEpoch();
+                    toMtime = start.addMonths(1).startOfDay().toSecsSinceEpoch();
+                    recognized = true;
+                }
+            }
+        }
+
+        if (!recognized) {
+            if (!textQuery.isEmpty()) textQuery += QLatin1Char(' ');
+            textQuery += t;
+        }
+    }
+
     QString sql = QStringLiteral(
         "SELECT sf.name,sf.size,sf.path,COALESCE(ct.chat,'') "
         "FROM search_files sf LEFT JOIN chat_tags ct ON ct.path=sf.path ");
 
     QStringList clauses;
-    if (!query.isEmpty()) clauses << QStringLiteral("(sf.name LIKE ? OR sf.path LIKE ?)");
+    if (!textQuery.isEmpty()) clauses << QStringLiteral("(sf.name LIKE ? OR sf.path LIKE ?)");
     if (!exts.isEmpty()) {
         QStringList marks;
         for (int i = 0; i < exts.size(); ++i) marks << QStringLiteral("?");
         clauses << QStringLiteral("sf.ext IN (%1)").arg(marks.join(QLatin1Char(',')));
     }
+    if (minSize > 0) clauses << QStringLiteral("sf.size >= ?");
+    if (maxSize > 0) clauses << QStringLiteral("sf.size <= ?");
+    if (fromMtime > 0) clauses << QStringLiteral("sf.mtime >= ?");
+    if (toMtime > 0) clauses << QStringLiteral("sf.mtime <= ?");
+    if (!pathLike.isEmpty()) clauses << QStringLiteral("sf.path LIKE ?");
     if (!clauses.isEmpty()) {
         sql += QStringLiteral("WHERE ") + clauses.join(QStringLiteral(" AND ")) + QLatin1Char(' ');
     }
@@ -732,13 +893,21 @@ void QuickSearch::refresh()
         return;
     }
     int bindIndex = 1;
-    if (!query.isEmpty()) {
-        const QByteArray pat = QStringLiteral("%%1%").arg(query).toUtf8();
+    if (!textQuery.isEmpty()) {
+        const QByteArray pat = QStringLiteral("%%1%").arg(textQuery).toUtf8();
         sqlite3_bind_text(stmt, bindIndex++, pat.constData(), -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(stmt, bindIndex++, pat.constData(), -1, SQLITE_TRANSIENT);
     }
     for (const QString &ext : exts) {
         sqlite3_bind_text(stmt, bindIndex++, ext.toUtf8().constData(), -1, SQLITE_TRANSIENT);
+    }
+    if (minSize > 0) sqlite3_bind_int64(stmt, bindIndex++, minSize);
+    if (maxSize > 0) sqlite3_bind_int64(stmt, bindIndex++, maxSize);
+    if (fromMtime > 0) sqlite3_bind_int64(stmt, bindIndex++, fromMtime);
+    if (toMtime > 0) sqlite3_bind_int64(stmt, bindIndex++, toMtime);
+    if (!pathLike.isEmpty()) {
+        const QByteArray path = pathLike.toUtf8();
+        sqlite3_bind_text(stmt, bindIndex++, path.constData(), -1, SQLITE_TRANSIENT);
     }
 
     int count = 0;
@@ -759,7 +928,7 @@ void QuickSearch::refresh()
     sqlite3_finalize(stmt);
 
     if (count == 0) {
-        if (query.isEmpty() && m_filter == 0) {
+        if (raw.isEmpty() && m_filter == 0) {
             m_list->hide();
             m_emptyAction->setText(QStringLiteral("还没有索引 · 去索引目录…"));
             m_emptyAction->show();
@@ -767,8 +936,8 @@ void QuickSearch::refresh()
             m_list->show();
             m_emptyAction->hide();
             auto *empty = new QListWidgetItem(
-                query.isEmpty() ? QStringLiteral("当前筛选没有文件")
-                                : QStringLiteral("没有匹配的文件"), m_list);
+                textQuery.isEmpty() ? QStringLiteral("当前筛选没有文件")
+                                    : QStringLiteral("没有匹配的文件"), m_list);
             empty->setFlags(Qt::NoItemFlags);
         }
     } else {

@@ -7,6 +7,7 @@ class QCheckBox;
 class QLabel;
 class QLineEdit;
 class QSpinBox;
+class QVBoxLayout;
 
 class SettingsDialog : public QDialog
 {
@@ -27,4 +28,7 @@ private:
     QSpinBox *m_indexStaleDays = nullptr;
     QCheckBox *m_autostart = nullptr;
     QLineEdit *m_cache = nullptr;
+    QCheckBox *m_aiEnabled = nullptr;
+    QComboBox *m_aiProvider = nullptr;
+    bool m_aiToggling = false;
 };
