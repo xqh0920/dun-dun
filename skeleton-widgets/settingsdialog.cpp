@@ -147,11 +147,14 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     m_aiKey = new QLineEdit(this);
     m_aiKey->setEchoMode(QLineEdit::Password);
     m_aiKey->setPlaceholderText(QStringLiteral("粘贴新的 DeepSeek API Key（留空=保持不变）"));
+    m_aiKey->setToolTip(QStringLiteral("出于安全，已保存的 Key 不会回显；留空表示继续使用已保存的 Key"));
     m_aiKeyStatus = new QLabel(this);
     m_aiKeyStatus->setWordWrap(true);
     m_aiKeyStatus->setStyleSheet(QStringLiteral("color:#777385;"));
     QString existingKey;
     if (AiKeyStore::load(&existingKey) && !existingKey.isEmpty()) {
+        m_aiKey->setPlaceholderText(
+            QStringLiteral("已保存（安全原因不回显）；输入新 Key 可替换"));
         m_aiKeyStatus->setText(QStringLiteral("已保存 API Key（Windows Credential Manager）"));
     } else {
         m_aiKeyStatus->setText(QStringLiteral("未保存 API Key"));
@@ -165,6 +168,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     auto *clearKey = new QPushButton(QStringLiteral("清除 Key"), this);
     connect(clearKey, &QPushButton::clicked, this, [this]() {
         m_aiKey->clear();
+        m_aiKey->setPlaceholderText(QStringLiteral("粘贴新的 DeepSeek API Key"));
         m_aiKeyClear = true;
         m_aiKeyStatus->setText(QStringLiteral("保存设置后清除 API Key"));
     });
