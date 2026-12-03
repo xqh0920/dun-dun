@@ -924,8 +924,8 @@ private slots:
 
         if (m_mood == Swim) {
             m_bob = qSin(m_tick / 4.0) * 6.0;
-            m_tilt = qSin(m_tick / 6.0) * 4.0;
-            m_scale = 0.96;
+            m_tilt = 10.0 + qSin(m_tick / 6.0) * 4.0;
+            m_scale = 0.94;
             if (--m_actionTicks <= 0) goIdle();
             return;
         }
@@ -1006,7 +1006,7 @@ private slots:
             key = QStringLiteral("dance");
             break;
         case Swim:
-            key = QStringLiteral("waiting");
+            key = QStringLiteral("swim");
             break;
         case Sleep:
             key = QStringLiteral("doze");
@@ -1114,8 +1114,17 @@ private slots:
             QVector<QPixmap> dance;
             if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
             if (m_clips.contains(QStringLiteral("jump"))) dance += m_clips.value(QStringLiteral("jump"));
+            if (m_clips.contains(QStringLiteral("look"))) {
+                const QVector<QPixmap> look = m_clips.value(QStringLiteral("look"));
+                for (int i = 0; i < look.size() && i < 8; ++i) dance += look.at(i);
+            }
             if (m_clips.contains(QStringLiteral("wave"))) dance += m_clips.value(QStringLiteral("wave"));
             if (!dance.isEmpty()) m_clips.insert(QStringLiteral("dance"), dance);
+
+            QVector<QPixmap> swim;
+            if (m_clips.contains(QStringLiteral("stretch"))) swim += m_clips.value(QStringLiteral("stretch"));
+            if (m_clips.contains(QStringLiteral("waiting"))) swim += m_clips.value(QStringLiteral("waiting"));
+            if (!swim.isEmpty()) m_clips.insert(QStringLiteral("swim"), swim);
             return;
         }
     }

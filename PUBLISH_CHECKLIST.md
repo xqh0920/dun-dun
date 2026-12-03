@@ -61,16 +61,29 @@ git push -u origin main
 
 ## 5. 发布 0.1.0
 
+### 方式 A：网页手动发布（最稳）
+
+GitHub → **Releases → Create a new release**：
+
+- Tag：`v0.1.0`
+- Target：`main`
+- 上传 build artifact 里的：
+  - `DunDun-Setup-0.1.exe`
+  - `DunDun-0.1-portable.zip`
+  - `SHA256SUMS.txt`
+
+### 方式 B：push tag 自动发布
+
+如果本地有 Git CLI：
+
 ```powershell
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-在 GitHub Release 上传：
-
-- `DunDun-Setup-0.1.exe`
-- `DunDun-0.1-portable.zip`
-- `SHA256SUMS.txt`
+`.github/workflows/build.yml` 检测到 `v*` tag 后会构建并调用
+`gh release create` 自动建 Release。若网页发布已经建过同名
+Release，自动步骤会失败，二选一即可。
 
 Release 说明中保留：
 
