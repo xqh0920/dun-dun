@@ -91,15 +91,26 @@ public:
         setAttribute(Qt::WA_TranslucentBackground);
     }
 
+    void setColors(const QColor &background, const QColor &border)
+    {
+        m_background = background;
+        m_border = border;
+        update();
+    }
+
 protected:
     void paintEvent(QPaintEvent *) override
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
-        // Rows carry their own dark cards; no outer box around the results.
-        p.setBrush(Qt::NoBrush);
-        p.setPen(Qt::NoPen);
+        p.setBrush(m_background);
+        p.setPen(QPen(m_border, 1));
+        p.drawRoundedRect(rect().adjusted(0, 0, -1, -1), 16, 16);
     }
+
+private:
+    QColor m_background{24, 24, 33, 245};
+    QColor m_border{255, 255, 255, 28};
 };
 
 class ResultDelegate : public QStyledItemDelegate
@@ -120,7 +131,7 @@ public:
 
     QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override
     {
-        return QSize(560, 74);
+        return QSize(532, 60);
     }
 
     void paint(QPainter *p, const QStyleOptionViewItem &option,
@@ -129,18 +140,19 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
 
-        const QRect r = option.rect.adjusted(6, 4, -6, -4);
-        p->setPen(Qt::NoPen);
-        p->setBrush(option.state & QStyle::State_Selected ? m_selected : m_card);
-        p->drawRoundedRect(r, 12, 12);
-        if (option.state & QStyle::State_MouseOver
-            && !(option.state & QStyle::State_Selected)) {
+        const QRect r = option.rect.adjusted(8, 1, -8, -1);
+        if (option.state & QStyle::State_Selected) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(m_selected);
+            p->drawRoundedRect(r.adjusted(0, 2, 0, -2), 10, 10);
+        } else if (option.state & QStyle::State_MouseOver) {
+            p->setPen(Qt::NoPen);
             p->setBrush(m_hover);
-            p->drawRoundedRect(r, 12, 12);
+            p->drawRoundedRect(r.adjusted(0, 2, 0, -2), 10, 10);
         }
 
         const QIcon icon = qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
-        const QRect iconRect(r.left() + 10, r.top() + (r.height() - 44) / 2, 44, 44);
+        const QRect iconRect(r.left() + 8, r.top() + (r.height() - 38) / 2, 38, 38);
         icon.paint(p, iconRect, Qt::AlignCenter, QIcon::Normal);
 
         const QString name = index.data(Qt::DisplayRole).toString();
@@ -148,35 +160,37 @@ public:
         const QString chat = index.data(ChatRole).toString();
         const qint64 size = index.data(SizeRole).toLongLong();
 
-        const int textLeft = iconRect.right() + 12;
-        const int rightWidth = 120;
+        const int textLeft = iconRect.right() + 10;
+        const int rightWidth = 96;
         const int textWidth = qMax(20, r.right() - textLeft - rightWidth - 8);
 
         QFont f = option.font;
         f.setBold(true);
-        f.setPixelSize(14);
+        f.setPixelSize(13);
         p->setFont(f);
         p->setPen(m_text);
         const QString nameText = QFontMetrics(f).elidedText(name, Qt::ElideMiddle, textWidth);
-        p->drawText(QRect(textLeft, r.top() + 13, textWidth, 20),
+        p->drawText(QRect(textLeft, r.top() + 8, textWidth, 18),
                     Qt::AlignLeft | Qt::AlignVCenter, nameText);
 
         f.setBold(false);
-        f.setPixelSize(11);
+        f.setPixelSize(10);
         p->setFont(f);
         p->setPen(m_sub);
         const QString sub = QFontMetrics(f).elidedText(path, Qt::ElideMiddle, textWidth);
-        p->drawText(QRect(textLeft, r.top() + 38, textWidth, 18),
+        p->drawText(QRect(textLeft, r.top() + 30, textWidth, 16),
                     Qt::AlignLeft | Qt::AlignVCenter, sub);
 
-        f.setPixelSize(11);
+        f.setPixelSize(10);
         p->setFont(f);
         p->setPen(m_right);
         QString right = formatBytes(size);
         if (!chat.isEmpty()) right += QStringLiteral("  ·  ") + chat;
-        p->drawText(QRect(r.right() - rightWidth, r.top() + 13, rightWidth - 10, 44),
+        p->drawText(QRect(r.right() - rightWidth, r.top() + 8, rightWidth - 8, 38),
                     Qt::AlignRight | Qt::AlignVCenter, right);
 
+        p->setPen(QPen(QColor(255, 255, 255, 14), 1));
+        p->drawLine(r.left() + 4, r.bottom(), r.right() - 4, r.bottom());
         p->restore();
     }
 
@@ -197,17 +211,17 @@ QuickSearch::QuickSearch(QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowTitle(QStringLiteral("DunDun 搜索"));
-    setFixedSize(620, 92);
+    setFixedSize(560, 78);
 
     auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(18, 14, 18, 18);
+    outer->setContentsMargins(12, 10, 12, 14);
 
     m_barFrame = new QFrame(this);
     m_barFrame->setObjectName(QStringLiteral("quickBar"));
-    m_barFrame->setFixedHeight(60);
+    m_barFrame->setFixedHeight(54);
     m_barFrame->setStyleSheet(QStringLiteral(
         "QFrame#quickBar { background: rgba(30,30,38,245);"
-        " border: 1px solid rgba(255,255,255,28); border-radius: 30px; }"
+        " border: 1px solid rgba(255,255,255,28); border-radius: 27px; }"
         "QLabel { color: #B9A7FF; font-size: 20px; }"
         "QLineEdit { background: transparent; border: none; color: #F4F2FA;"
         " font-size: 16px; selection-background-color: #7C5CFF; }"
@@ -296,6 +310,7 @@ QuickSearch::QuickSearch(QWidget *parent)
     outer->addWidget(m_barFrame);
 
     m_panel = new GlassPanel(this, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    m_panel->setObjectName(QStringLiteral("quickPanel"));
     m_panel->setAttribute(Qt::WA_ShowWithoutActivating);
 
     auto *panelLayout = new QVBoxLayout(m_panel);
@@ -306,7 +321,7 @@ QuickSearch::QuickSearch(QWidget *parent)
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setMouseTracking(true);
-    m_list->setIconSize(QSize(44, 44));
+    m_list->setIconSize(QSize(38, 38));
     m_delegate = new ResultDelegate(m_list);
     m_list->setItemDelegate(m_delegate);
     m_list->setStyleSheet(QStringLiteral(
@@ -610,6 +625,12 @@ void QuickSearch::applyTheme()
     m_edit->setPalette(pal);
     m_count->setStyleSheet(QStringLiteral("color:%1; font-size:11px;").arg(count));
 
+    QColor panelBorder = QColor(border);
+    if (!panelBorder.isValid()) panelBorder = QColor(255, 255, 255, 28);
+    if (auto *glass = static_cast<GlassPanel *>(m_panel)) {
+        glass->setColors(cardC, panelBorder);
+    }
+
     m_list->setStyleSheet(QStringLiteral(
         "QListWidget { background: transparent; border: none; outline: none; }"
         "QScrollBar:vertical { background: transparent; width: 8px; margin: 4px; }"
@@ -661,7 +682,7 @@ void QuickSearch::updatePanelSize()
 {
     if (!m_positioned) positionWindows();
     if (m_emptyAction && m_emptyAction->isVisible()) {
-        m_panel->setFixedSize(600, 76);
+        m_panel->setFixedSize(548, 72);
         positionPanel();
         m_panel->show();
         m_panel->raise();
@@ -670,8 +691,8 @@ void QuickSearch::updatePanelSize()
     int rows = m_list->count();
     if (rows == 0) rows = 1;
     rows = qMin(rows, 5);
-    const int h = rows * 74 + 18;
-    m_panel->setFixedSize(600, h);
+    const int h = rows * 60 + 16;
+    m_panel->setFixedSize(548, h);
     positionPanel();
     m_panel->show();
     m_panel->raise();
