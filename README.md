@@ -6,7 +6,7 @@
 - 文档版本：v1.0（方案设计）
 - 日期：2026-12-02
 - 状态：**C++/Qt Widgets 桌宠（预渲染 3D 精灵）+ C++ CLI 扫描器 + NSIS 安装包/便携包已完成；扫描/全目录搜索/列表/缩略图/“只看真实重复”/拖到微信松手搜索已接**；PowerShell/C# 原型仍保留作对照。
-- 桌宠截图：![Comi 桌宠](docs/screenshots/pet.png)；角色是 **Comi（可米）**，来自 [IvenKooLab/desktop-pet](https://github.com/IvenKooLab/desktop-pet)（MIT，非官方集成）；会随机散步/跑步（Comi 原生 8 帧方向动画）、跳舞、游泳、打盹、淘气、张望、伸懒腰、转圈；右键互动菜单已接入 Comi 全部动作（日常/情绪/工作/节日）；键盘输入时显示迷你键盘、爪子敲击和键帽动画（不读取内容）。单击打开菜单；拖到屏幕左/右边缘会吸附隐藏，只留一小条，鼠标移上去再滑出。
+- 桌宠截图：![Comi 桌宠](docs/screenshots/pet.png)；角色是 **Comi（可米）**，来自 [IvenKooLab/desktop-pet](https://github.com/IvenKooLab/desktop-pet)（MIT，非官方集成）；会随机散步/跑步（Comi 原生 8 帧方向动画）、跳舞、游泳、打盹、淘气、张望、伸懒腰、转圈；右键互动菜单已接入 Comi 全部动作（日常/情绪/工作/节日）；键盘输入时显示迷你键盘、爪子敲击和键帽动画（不读取内容）。单击打开菜单；拖到屏幕左/右边缘会吸附隐藏，只留一小条，鼠标移上去再滑出；可开启跟随鼠标、系统空闲时睡觉。
 
 ---
 
@@ -239,7 +239,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\New-CleanupPlan.ps1
 
 - **C++/Qt 桌宠已跑通**：[skeleton-widgets/dist/DunDun.exe](skeleton-widgets/dist/DunDun.exe)（Qt 6.5.3 + w64devkit；预渲染 3D 精灵、Comi 图标、透明置顶、可拖动、托盘、右键菜单；**扫描重复 / 空间地图 / 搜索**；约 33 MB 便携包）。
 - **C++ 扫描器已跑通并接进桌宠**：[build/dunscan.exe](build/dunscan.exe)（File ID/SHA-256/重复/空间地图/**SQLite 哈希缓存/多线程/index**；源码 [src/cli/dunscan.cpp](src/cli/dunscan.cpp)）；`DunDun.exe` 的“扫描重复…”和“搜索文件…”都会调用它。
-- **快速搜索**：像输入法一样的悬浮小框，**结果在框外独立卡片列表**；`Ctrl+Alt+Space` 全局呼出/隐藏；输入即搜，Enter 打开、Esc 关闭、可拖到微信/QQ；支持全部/图片/文档/视频/音频/压缩包筛选、最近搜索历史（可清空）；四套主题可切换并记忆；没有索引时显示“去索引目录…”；截图见 [docs/screenshots/quicksearch.png](docs/screenshots/quicksearch.png)。
+- **快速搜索**：独立可拖动悬浮小框（左侧 `⠿` 手柄），**结果在框外独立卡片列表**；`Ctrl+Alt+Space` 全局呼出/隐藏；记住位置、点击外部关闭、不跟随桌宠；输入即搜，Enter 打开、Esc 关闭、可拖到微信/QQ；支持全部/图片/文档/视频/音频/压缩包筛选、最近搜索历史（可清空）；四套主题可切换并记忆；没有索引时显示“去索引目录…”；截图见 [docs/screenshots/quicksearch.png](docs/screenshots/quicksearch.png)。
 - **首次启动引导**：一键索引用户目录、快捷键/文件工具说明；截图见 [docs/screenshots/welcome.png](docs/screenshots/welcome.png)。
 - **托盘菜单**：显示/隐藏、搜索（快速/高级）、文件工具（扫描重复/空间地图/隔离区/索引状态）、设置、退出。
 - **设置**：版本/更新日志、主题、全局快捷键、隔离区提醒阈值、隔离区保留天数、索引过期提醒天数、开机自启、缓存目录；截图见 [docs/screenshots/settings.png](docs/screenshots/settings.png)。

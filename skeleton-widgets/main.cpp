@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <QApplication>
+#include <QCursor>
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
@@ -196,6 +197,8 @@ public:
         });
 
         m_keyboardReact = QSettings().value(QStringLiteral("pet/keyboardReact"), true).toBool();
+        m_followCursor = QSettings().value(QStringLiteral("pet/followCursor"), false).toBool();
+        m_autoSleep = QSettings().value(QStringLiteral("pet/autoSleep"), true).toBool();
         setupTray();
         loadFrames();
         m_keyboard.start([this]() { onUserTyping(); });
@@ -208,7 +211,7 @@ public:
     void showQuickSearch()
     {
         if (!m_quickSearch) {
-            m_quickSearch = new QuickSearch(this);
+            m_quickSearch = new QuickSearch(nullptr);
         }
         m_quickSearch->focusInput();
     }
@@ -549,6 +552,7 @@ protected:
     {
         if (event->button() == Qt::LeftButton) {
             m_dragging = true;
+            m_autoSleeping = false;
             m_dragMoved = false;
             m_pressPos = event->position().toPoint();
             m_dockHideTimer.stop();
@@ -674,6 +678,14 @@ private slots:
         return s ? s->availableGeometry() : QRect(0, 0, 1280, 720);
     }
 
+    qint64 systemIdleMs() const
+    {
+        LASTINPUTINFO info{};
+        info.cbSize = sizeof(info);
+        if (!GetLastInputInfo(&info)) return 0;
+        return static_cast<qint64>(GetTickCount64() - info.dwTime);
+    }
+
     void animateDockTo(int targetX)
     {
         m_dockTargetX = targetX;
@@ -735,6 +747,7 @@ private slots:
     void goIdle()
     {
         m_mood = Idle;
+        m_autoSleeping = false;
         m_animFrame = 0;
         m_bob = 0;
         m_tilt = 0;
@@ -837,6 +850,7 @@ private slots:
     void onUserTyping()
     {
         if (m_dragging || !m_keyboardReact) return;
+        m_autoSleeping = false;
         m_mood = Typing;
         m_animFrame = 0;
         m_actionTicks = 22;
@@ -893,7 +907,44 @@ private slots:
             return;
         }
 
+        if (m_autoSleep) {
+            const qint64 idle = systemIdleMs();
+            if (!m_autoSleeping && m_mood == Idle && idle > 120000) {
+                startSleep();
+                m_autoSleeping = true;
+                return;
+            }
+            if (m_autoSleeping && idle < 1500) {
+                m_autoSleeping = false;
+                goIdle();
+                return;
+            }
+        }
+
         if (m_mood == Idle) {
+            if (m_followCursor && --m_followCooldown <= 0) {
+                m_followCooldown = 30;
+                const QPoint cursor = QCursor::pos();
+                const QRect area = availableArea();
+                if (area.contains(cursor)) {
+                    const QPoint center(x() + width() / 2, y() + height() / 2);
+                    if ((cursor - center).manhattanLength() > 140) {
+                        QPoint target = cursor - QPoint(width() / 2, height() * 3 / 4);
+                        target.setX(qBound(area.left() + 10, target.x(),
+                                           area.right() - width() - 10));
+                        target.setY(qBound(area.top() + 40, target.y(),
+                                           area.bottom() - height() - 16));
+                        m_target = target;
+                        m_facingLeft = target.x() < x();
+                        m_walkSpeed = 5;
+                        m_mood = Walk;
+                        m_animFrame = 0;
+                        m_actionTicks = 160;
+                        m_showBubble = false;
+                        return;
+                    }
+                }
+            }
             if (--m_nextActionTicks <= 0) chooseActivity();
             return;
         }
@@ -1225,6 +1276,23 @@ private:
             QSettings().setValue(QStringLiteral("pet/keyboardReact"), on);
         });
 
+        QAction *followAct = funMenu->addAction(QStringLiteral("跟随鼠标"));
+        followAct->setCheckable(true);
+        followAct->setChecked(m_followCursor);
+        connect(followAct, &QAction::toggled, this, [this](bool on) {
+            m_followCursor = on;
+            m_followCooldown = 20;
+            QSettings().setValue(QStringLiteral("pet/followCursor"), on);
+        });
+
+        QAction *sleepAct = funMenu->addAction(QStringLiteral("系统空闲时睡觉"));
+        sleepAct->setCheckable(true);
+        sleepAct->setChecked(m_autoSleep);
+        connect(sleepAct, &QAction::toggled, this, [this](bool on) {
+            m_autoSleep = on;
+            QSettings().setValue(QStringLiteral("pet/autoSleep"), on);
+        });
+
         menu->addSeparator();
         QAction *settingsAct = menu->addAction(QStringLiteral("设置…"));
         connect(settingsAct, &QAction::triggered, this, [this]() {
@@ -1295,6 +1363,10 @@ private:
     int m_nextActionTicks = 60;
     int m_walkSpeed = 4;
     bool m_keyboardReact = true;
+    bool m_followCursor = false;
+    bool m_autoSleep = true;
+    bool m_autoSleeping = false;
+    int m_followCooldown = 20;
     QString m_clipName;
     bool m_facingLeft = false;
     qreal m_bob = 0.0;

@@ -5,6 +5,9 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QCursor>
+#include <QGuiApplication>
+#include <QMoveEvent>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDrag>
@@ -217,8 +220,13 @@ QuickSearch::QuickSearch(QWidget *parent)
     m_barFrame->setGraphicsEffect(shadow);
 
     auto *barLayout = new QHBoxLayout(m_barFrame);
-    barLayout->setContentsMargins(20, 0, 16, 0);
-    barLayout->setSpacing(10);
+    barLayout->setContentsMargins(16, 0, 16, 0);
+    barLayout->setSpacing(8);
+
+    m_dragGrip = new QLabel(QStringLiteral("⠿"), m_barFrame);
+    m_dragGrip->setFixedWidth(14);
+    m_dragGrip->setToolTip(QStringLiteral("拖动搜索框"));
+    m_dragGrip->setCursor(Qt::SizeAllCursor);
 
     auto *icon = new QLabel(QStringLiteral("⌕"), m_barFrame);
     icon->setFixedWidth(22);
@@ -277,6 +285,7 @@ QuickSearch::QuickSearch(QWidget *parent)
     close->setToolTip(QStringLiteral("关闭 (Esc)"));
     connect(close, &QToolButton::clicked, this, &QWidget::close);
 
+    barLayout->addWidget(m_dragGrip);
     barLayout->addWidget(icon);
     barLayout->addWidget(m_edit, 1);
     barLayout->addWidget(m_historyButton);
@@ -330,6 +339,9 @@ QuickSearch::QuickSearch(QWidget *parent)
     m_edit->installEventFilter(this);
     m_list->installEventFilter(this);
     m_list->viewport()->installEventFilter(this);
+    m_barFrame->installEventFilter(this);
+    m_dragGrip->installEventFilter(this);
+    qApp->installEventFilter(this);
 
     m_theme = QSettings().value(QStringLiteral("quicksearch/theme"), QStringLiteral("dark")).toString();
     m_filter = QSettings().value(QStringLiteral("quicksearch/filter"), 0).toInt();
@@ -590,6 +602,9 @@ void QuickSearch::applyTheme()
         "QToolButton#historyButton { color: %6; font-size: 13px; }")
         .arg(barBg, border, accent, text, close, sub));
 
+    m_dragGrip->setStyleSheet(
+        QStringLiteral("color:%1; font-size:16px; font-weight:600;").arg(sub));
+
     QPalette pal = m_edit->palette();
     pal.setColor(QPalette::PlaceholderText, QColor(sub));
     m_edit->setPalette(pal);
@@ -615,28 +630,49 @@ void QuickSearch::applyTheme()
 
 void QuickSearch::positionWindows()
 {
+    if (m_positioned) return;
     QScreen *s = screen();
+    if (!s) s = QGuiApplication::primaryScreen();
     if (!s) return;
     const QRect g = s->availableGeometry();
-    move(g.center().x() - width() / 2, g.top() + qMax(60, int(g.height() * 0.16)));
+    const QPoint saved = QSettings().value(QStringLiteral("quicksearch/pos")).toPoint();
+    if (!saved.isNull() && g.contains(saved)) {
+        move(saved);
+    } else {
+        move(g.center().x() - width() / 2, g.top() + qMax(60, int(g.height() * 0.16)));
+    }
+    m_positioned = true;
+    positionPanel();
+}
+
+void QuickSearch::positionPanel()
+{
+    if (!m_panel) return;
     m_panel->move(x() + (width() - m_panel->width()) / 2, y() + height() + 8);
+}
+
+void QuickSearch::moveEvent(QMoveEvent *event)
+{
+    QWidget::moveEvent(event);
+    positionPanel();
 }
 
 void QuickSearch::updatePanelSize()
 {
+    if (!m_positioned) positionWindows();
     if (m_emptyAction && m_emptyAction->isVisible()) {
         m_panel->setFixedSize(600, 76);
-        positionWindows();
+        positionPanel();
         m_panel->show();
         m_panel->raise();
         return;
     }
     int rows = m_list->count();
     if (rows == 0) rows = 1;
-    rows = qMin(rows, 7);
+    rows = qMin(rows, 5);
     const int h = rows * 74 + 18;
     m_panel->setFixedSize(600, h);
-    positionWindows();
+    positionPanel();
     m_panel->show();
     m_panel->raise();
 }
@@ -780,6 +816,44 @@ void QuickSearch::showContextMenu(const QPoint &pos)
 
 bool QuickSearch::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == this && event->type() == QEvent::WindowDeactivate) {
+        QTimer::singleShot(160, this, [this]() {
+            QWidget *under = QApplication::widgetAt(QCursor::pos());
+            const bool inside = under && (isAncestorOf(under)
+                || (m_panel && m_panel->isAncestorOf(under))
+                || (under->window() && qobject_cast<QMenu *>(under->window())));
+            if (!inside) close();
+        });
+        return false;
+    }
+
+    if ((watched == m_dragGrip || watched == m_barFrame)
+        && event->type() == QEvent::MouseButtonPress) {
+        auto *me = static_cast<QMouseEvent *>(event);
+        if (me->button() == Qt::LeftButton) {
+            m_draggingWindow = true;
+            m_windowDragOffset = me->globalPosition().toPoint() - frameGeometry().topLeft();
+            return true;
+        }
+    } else if (m_draggingWindow && event->type() == QEvent::MouseMove) {
+        auto *me = static_cast<QMouseEvent *>(event);
+        move(me->globalPosition().toPoint() - m_windowDragOffset);
+        return true;
+    } else if (m_draggingWindow && event->type() == QEvent::MouseButtonRelease) {
+        m_draggingWindow = false;
+        return true;
+    }
+
+    if (event->type() == QEvent::MouseButtonPress && m_positioned) {
+        auto *widget = qobject_cast<QWidget *>(watched);
+        if (widget && widget != this && !isAncestorOf(widget)
+            && (!m_panel || !m_panel->isAncestorOf(widget))) {
+            const bool inPopup = qobject_cast<QMenu *>(widget)
+                || (widget->window() && qobject_cast<QMenu *>(widget->window()));
+            if (!inPopup) close();
+        }
+    }
+
     if (watched == m_edit) {
         if (event->type() == QEvent::KeyPress) {
             auto *ke = static_cast<QKeyEvent *>(event);
@@ -855,6 +929,7 @@ void QuickSearch::keyPressEvent(QKeyEvent *event)
 
 void QuickSearch::closeEvent(QCloseEvent *event)
 {
+    QSettings().setValue(QStringLiteral("quicksearch/pos"), pos());
     if (m_panel) m_panel->hide();
     QWidget::closeEvent(event);
 }

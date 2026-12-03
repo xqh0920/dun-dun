@@ -30,6 +30,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void moveEvent(QMoveEvent *event) override;
 
 private slots:
     void refresh();
@@ -46,6 +47,7 @@ private:
     QString pathAt(const QPoint &pos) const;
     void startFileDrag(const QString &path);
     void positionWindows();
+    void positionPanel();
     void updatePanelSize();
     void applyTheme();
     void setTheme(const QString &theme);
@@ -72,4 +74,8 @@ private:
     QString m_theme;
     QPoint m_dragStart;
     QString m_dragPath;
+    QLabel *m_dragGrip = nullptr;
+    bool m_positioned = false;
+    bool m_draggingWindow = false;
+    QPoint m_windowDragOffset;
 };
