@@ -1,9 +1,11 @@
 #include "quicksearch.h"
 
 #include "aidialog.h"
+#include "ocrresultdialog.h"
 #include "searchdialog.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QCursor>
@@ -1012,6 +1014,17 @@ void QuickSearch::showContextMenu(const QPoint &pos)
         aiAct = menu.addAction(QStringLiteral("AI 概括（仅发送选中文本）…"));
     }
 
+    static const QStringList imageExts = {
+        QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
+        QStringLiteral("bmp"), QStringLiteral("webp"), QStringLiteral("gif"),
+        QStringLiteral("tif"), QStringLiteral("tiff")
+    };
+    QAction *ocrAct = nullptr;
+    if (imageExts.contains(QFileInfo(path).suffix().toLower())) {
+        menu.addSeparator();
+        ocrAct = menu.addAction(QStringLiteral("本地 OCR（不上传）…"));
+    }
+
     QAction *chosen = menu.exec(m_list->viewport()->mapToGlobal(pos));
     if (chosen == openAct) {
         QDesktopServices::openUrl(QUrl::fromLocalFile(path));
@@ -1020,6 +1033,40 @@ void QuickSearch::showContextMenu(const QPoint &pos)
                                 QStringList() << (QStringLiteral("/select,") + QDir::toNativeSeparators(path)));
     } else if (chosen == copyAct) {
         QApplication::clipboard()->setText(path);
+    } else if (ocrAct && chosen == ocrAct) {
+        QString script = QDir(QCoreApplication::applicationDirPath())
+                             .filePath(QStringLiteral("tools/Ocr-Image.ps1"));
+        if (!QFileInfo::exists(script)) {
+            script = QDir(QDir::currentPath()).filePath(QStringLiteral("tools/Ocr-Image.ps1"));
+        }
+        if (!QFileInfo::exists(script)) {
+            QMessageBox::warning(this, QStringLiteral("本地 OCR"),
+                                 QStringLiteral("找不到 tools/Ocr-Image.ps1。"));
+            return;
+        }
+        const QString powershell = QDir::toNativeSeparators(
+            qEnvironmentVariable("SystemRoot")
+            + QStringLiteral("/System32/WindowsPowerShell/v1.0/powershell.exe"));
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        QProcess process;
+        process.setProcessChannelMode(QProcess::SeparateChannels);
+        process.start(powershell, {QStringLiteral("-NoProfile"),
+                                   QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+                                   QStringLiteral("-File"), script,
+                                   QStringLiteral("-Path"), path});
+        process.waitForFinished(30000);
+        const QString out = QString::fromUtf8(process.readAllStandardOutput());
+        const QString err = QString::fromUtf8(process.readAllStandardError());
+        QApplication::restoreOverrideCursor();
+        if (process.exitCode() != 0) {
+            QMessageBox::warning(this, QStringLiteral("本地 OCR"),
+                                 err.trimmed().isEmpty()
+                                     ? QStringLiteral("OCR 失败。")
+                                     : err.trimmed());
+            return;
+        }
+        OcrResultDialog dlg(path, out.trimmed(), this);
+        dlg.exec();
     } else if (aiAct && chosen == aiAct) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) {

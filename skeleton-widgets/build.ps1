@@ -114,6 +114,13 @@ foreach ($name in @('LICENSE','PRIVACY.md','CODE_SIGNING_POLICY.md','CHANGELOG.m
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $dist -Force }
 }
 
+$ocrScript = Join-Path $root 'tools\Ocr-Image.ps1'
+if (Test-Path -LiteralPath $ocrScript) {
+    $toolsDir = Join-Path $dist 'tools'
+    New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
+    Copy-Item -LiteralPath $ocrScript -Destination $toolsDir -Force
+}
+
 Write-Host ("构建完成: {0}" -f $exe) -ForegroundColor Green
 Write-Host ("便携目录: {0}" -f $dist) -ForegroundColor Green
 Write-Host "运行（开发环境）:"

@@ -19,6 +19,7 @@
 - 接入 DeepSeek BYO-key 文本摘要：预览/脱敏确认后才发送；key 存 Windows Credential Manager
 - 快速搜索右键文本文件可“AI 概括”，结果只读显示，不自动执行操作
 - 新增本地识屏：框选屏幕 → 预览截图 → 只发送到本机 Ollama 视觉模型；不保存截图、不上传云端
+- 新增本地 OCR：搜索结果右键图片 →“本地 OCR（不上传）”，调用 Windows OCR，结果可复制
 
 ## 0.1.0
 
