@@ -244,6 +244,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\New-CleanupPlan.ps1
 - **可选 AI 摘要**：设置 → AI 辅助（默认关闭）→ 选择 DeepSeek 并保存 key；右键搜索结果里的文本文件 →“AI 概括”，预览并删除敏感内容后才发送；key 存 Windows Credential Manager；不读取微信聊天。
 - **本地识屏**：设置 → 本地视觉（仅本机 Ollama）→ 互动 →“识屏（本地）”，框选屏幕后预览确认；截图只在内存，不上传云端。
 - **本地 OCR**：右键搜索里的图片 →“本地 OCR（不上传）”，使用 Windows 内置 OCR，结果可复制，不联网。
+- **文档提取**：docx/xlsx/pptx 右键“AI 概括”时先本地提取文字，再显示发送预览；PDF 暂不支持。
 - **快速搜索**：独立可拖动悬浮小框（左侧 `⠿` 手柄），**结果在框外独立卡片列表**；`Ctrl+Alt+Space` 全局呼出/隐藏；记住位置、点击外部关闭、不跟随桌宠；支持本地自然语言条件（`图片 最近7天 >10MB 微信`）；输入即搜，Enter 打开、Esc 关闭、可拖到微信/QQ；支持全部/图片/文档/视频/音频/压缩包筛选、最近搜索历史（可清空）；四套主题可切换并记忆；没有索引时显示“去索引目录…”；截图见 [docs/screenshots/quicksearch.png](docs/screenshots/quicksearch.png)。
 - **首次启动引导**：一键索引用户目录、快捷键/文件工具说明；截图见 [docs/screenshots/welcome.png](docs/screenshots/welcome.png)。
 - **托盘菜单**：显示/隐藏、搜索（快速/高级）、文件工具（扫描重复/空间地图/隔离区/索引状态）、设置、退出。

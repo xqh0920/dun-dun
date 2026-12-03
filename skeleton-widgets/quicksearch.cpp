@@ -1008,10 +1008,18 @@ void QuickSearch::showContextMenu(const QPoint &pos)
         QStringLiteral("json"), QStringLiteral("log"), QStringLiteral("ini"),
         QStringLiteral("xml"), QStringLiteral("yml"), QStringLiteral("yaml")
     };
+    static const QStringList docExts = {
+        QStringLiteral("docx"), QStringLiteral("xlsx"), QStringLiteral("pptx")
+    };
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    const bool directText = textExts.contains(suffix);
+    const bool officeDoc = docExts.contains(suffix);
     QAction *aiAct = nullptr;
-    if (textExts.contains(QFileInfo(path).suffix().toLower())) {
+    if (directText || officeDoc) {
         menu.addSeparator();
-        aiAct = menu.addAction(QStringLiteral("AI 概括（仅发送选中文本）…"));
+        aiAct = menu.addAction(officeDoc
+            ? QStringLiteral("AI 概括（先本地提取文本）…")
+            : QStringLiteral("AI 概括（仅发送选中文本）…"));
     }
 
     static const QStringList imageExts = {
@@ -1068,16 +1076,48 @@ void QuickSearch::showContextMenu(const QPoint &pos)
         OcrResultDialog dlg(path, out.trimmed(), this);
         dlg.exec();
     } else if (aiAct && chosen == aiAct) {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly)) {
-            QMessageBox::warning(this, QStringLiteral("AI 概括"),
-                                 QStringLiteral("无法读取该文件。"));
-            return;
+        QString text;
+        if (directText) {
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                QMessageBox::warning(this, QStringLiteral("AI 概括"),
+                                     QStringLiteral("无法读取该文件。"));
+                return;
+            }
+            text = QString::fromUtf8(file.read(24000));
+        } else {
+            QString script = QDir(QCoreApplication::applicationDirPath())
+                                 .filePath(QStringLiteral("tools/Extract-Text.ps1"));
+            if (!QFileInfo::exists(script)) {
+                script = QDir(QDir::currentPath()).filePath(QStringLiteral("tools/Extract-Text.ps1"));
+            }
+            if (!QFileInfo::exists(script)) {
+                QMessageBox::warning(this, QStringLiteral("AI 概括"),
+                                     QStringLiteral("找不到 tools/Extract-Text.ps1。"));
+                return;
+            }
+            const QString powershell = QDir::toNativeSeparators(
+                qEnvironmentVariable("SystemRoot")
+                + QStringLiteral("/System32/WindowsPowerShell/v1.0/powershell.exe"));
+            QApplication::setOverrideCursor(Qt::WaitCursor);
+            QProcess process;
+            process.start(powershell, {QStringLiteral("-NoProfile"),
+                                       QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
+                                       QStringLiteral("-File"), script,
+                                       QStringLiteral("-Path"), path});
+            process.waitForFinished(30000);
+            text = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+            const QString err = QString::fromUtf8(process.readAllStandardError()).trimmed();
+            QApplication::restoreOverrideCursor();
+            if (process.exitCode() != 0) {
+                QMessageBox::warning(this, QStringLiteral("AI 概括"),
+                                     err.isEmpty() ? QStringLiteral("文档文本提取失败。") : err);
+                return;
+            }
         }
-        const QString text = QString::fromUtf8(file.read(24000));
         if (text.trimmed().isEmpty()) {
             QMessageBox::information(this, QStringLiteral("AI 概括"),
-                                     QStringLiteral("文件为空或不是 UTF-8 文本。"));
+                                     QStringLiteral("文件为空或没有可提取的文字。"));
             return;
         }
         AiPreviewDialog dlg(path, text, this);

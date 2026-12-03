@@ -156,7 +156,12 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     } else {
         m_aiKeyStatus->setText(QStringLiteral("未保存 API Key"));
     }
-    connect(m_aiKey, &QLineEdit::textChanged, this, [this]() { m_aiKeyClear = false; });
+    connect(m_aiKey, &QLineEdit::textChanged, this, [this]() {
+        m_aiKeyClear = false;
+        if (!m_aiKey->text().isEmpty()) {
+            m_aiKeyStatus->setText(QStringLiteral("新的 Key 将在点击 OK 后保存"));
+        }
+    });
     auto *clearKey = new QPushButton(QStringLiteral("清除 Key"), this);
     connect(clearKey, &QPushButton::clicked, this, [this]() {
         m_aiKey->clear();
@@ -168,8 +173,8 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     keyRow->addWidget(clearKey);
 
     auto *aiHint = new QLabel(
-        QStringLiteral("DeepSeek 只在“AI 概括”预览确认后发送；不读取微信聊天。\n"
-                       "key 存在 Windows Credential Manager，不写入 QSettings/日志。"), this);
+        QStringLiteral("AI 概括需要 Provider 选 DeepSeek；本地规则只做搜索解析，不调用 AI。\n"
+                       "DeepSeek 只在预览确认后发送；不读取微信聊天。key 存 Credential Manager。"), this);
     aiHint->setWordWrap(true);
     aiHint->setStyleSheet(QStringLiteral("color:#777385;"));
 
