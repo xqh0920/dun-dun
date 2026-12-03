@@ -5,6 +5,8 @@
 
 - 文档版本：v1.0（方案设计）
 - 日期：2026-12-02
+![DunDun 演示](docs/screenshots/demo.gif)
+
 - 状态：**C++/Qt Widgets 桌宠（预渲染 3D 精灵）+ C++ CLI 扫描器 + NSIS 安装包/便携包已完成；扫描/全目录搜索/列表/缩略图/“只看真实重复”/拖到微信松手搜索已接**；PowerShell/C# 原型仍保留作对照。
 - 桌宠截图：![Comi 桌宠](docs/screenshots/pet.png)；角色是 **Comi（可米）**，来自 [IvenKooLab/desktop-pet](https://github.com/IvenKooLab/desktop-pet)（MIT，非官方集成）；会随机散步/跑步（Comi 原生 8 帧方向动画）、跳舞、游泳、打盹、淘气、张望、伸懒腰、转圈；右键互动菜单已接入 Comi 全部动作（日常/情绪/工作/节日）；键盘输入时显示迷你键盘、爪子敲击和键帽动画（不读取内容）。单击打开菜单；拖到屏幕左/右边缘会吸附隐藏，只留一小条，鼠标移上去再滑出；可开启跟随鼠标、系统空闲时睡觉。
 
@@ -142,6 +144,7 @@
 | [docs/17-本地开发调试.md](docs/17-本地开发调试.md) | 本地构建、`dev.ps1`、调试入口、测试数据隔离 |
 | [docs/signpath-workflow.yml](docs/signpath-workflow.yml) | SignPath 批准后的签名 workflow 模板（未启用） |
 | [docs/18-AI与桌面视觉安全方案.md](docs/18-AI与桌面视觉安全方案.md) | DeepSeek、桌面视觉、微信聊天数据的安全边界与分阶段方案 |
+| [docs/19-社区发布与信任清单.md](docs/19-社区发布与信任清单.md) | 积累公开信任、社区发布清单（SignPath 重新申请用） |
 | [docs/11-C++扫描器.md](docs/11-C++扫描器.md) | **已编译运行的 C++ CLI `dunscan.exe`**：File ID/SHA-256/重复/空间地图 |
 | [src/cli/dunscan.cpp](src/cli/dunscan.cpp) | C++ 扫描器源码；构建脚本 [build-dunscan.ps1](build-dunscan.ps1) |
 | [skeleton/](skeleton/README.md) | C++/Qt Quick 透明桌宠骨架（Qt Quick 模块未装成功，保留作后续参考） |

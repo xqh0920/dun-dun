@@ -1,5 +1,7 @@
 # DunDun
 
+![DunDun demo](docs/screenshots/demo.gif)
+
 A local-first Windows desktop pet and duplicate-file organizer for WeChat/QQ
 downloads. The pet character is **Comi (可米)**, used under the MIT license from
 [IvenKooLab/desktop-pet](https://github.com/IvenKooLab/desktop-pet); this is an
