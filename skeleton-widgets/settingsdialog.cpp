@@ -103,7 +103,7 @@ SettingsDialog::SettingsDialog(QWidget *parent)
     cacheRow->addWidget(openCache);
 
     auto *versionLabel = new QLabel(
-        QStringLiteral("囤囤鼠 %1 · MIT · 本地处理").arg(QStringLiteral(DUNDUN_VERSION_DISPLAY)), this);
+        QStringLiteral("囤囤鼠 %1 · 桌宠 Comi（可米） · MIT · 本地处理").arg(QStringLiteral(DUNDUN_VERSION_DISPLAY)), this);
     auto *changelog = new QPushButton(QStringLiteral("更新日志"), this);
     connect(changelog, &QPushButton::clicked, this, []() {
         const QString appDir = QCoreApplication::applicationDirPath();

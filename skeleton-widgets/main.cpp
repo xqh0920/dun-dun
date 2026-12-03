@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QEnterEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QPointer>
 #include <QPixmap>
@@ -27,6 +28,9 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QtMath>
 
 #include <functional>
@@ -164,7 +168,7 @@ public:
     explicit PetWindow(QWidget *parent = nullptr)
         : QWidget(parent)
     {
-        setWindowTitle(QStringLiteral("DunDun"));
+        setWindowTitle(QStringLiteral("桌宠：Comi（可米）"));
         setWindowFlags(Qt::FramelessWindowHint
                        | Qt::WindowStaysOnTopHint
                        | Qt::Tool
@@ -221,7 +225,7 @@ public:
     void notify(const QString &text)
     {
         if (m_tray) {
-            m_tray->showMessage(QStringLiteral("DunDun"), text,
+            m_tray->showMessage(QStringLiteral("桌宠：Comi（可米）"), text,
                                 QSystemTrayIcon::Information, 3000);
         }
     }
@@ -858,6 +862,15 @@ private slots:
             m_actionTicks = 40;
             m_tilt = 0;
             m_scale = 1.0;
+        } else if (m_clips.contains(name)) {
+            m_mood = Clip;
+            m_clipName = name;
+            m_animFrame = 0;
+            m_actionTicks = 80;
+            m_bob = 0;
+            m_tilt = 0;
+            m_scale = 1.0;
+            m_showBubble = false;
         }
     }
 
@@ -965,6 +978,14 @@ private slots:
             return;
         }
 
+        if (m_mood == Clip) {
+            m_tilt = 0;
+            m_bob = 0;
+            m_scale = 1.0;
+            if (--m_actionTicks <= 0) goIdle();
+            return;
+        }
+
         if (m_mood == Look) {
             m_bob = 0;
             m_tilt = 0;
@@ -1008,6 +1029,9 @@ private slots:
         case Spin:
             key = QStringLiteral("look");
             break;
+        case Clip:
+            key = m_clipName;
+            break;
         case Idle:
         default:
             break;
@@ -1044,6 +1068,28 @@ private slots:
             m_frames = frames;
             m_frame = 0;
             m_animFrame = 0;
+
+            QFile manifest(dir.filePath(QStringLiteral("animation.json")));
+            if (manifest.open(QIODevice::ReadOnly)) {
+                const QJsonObject root = QJsonDocument::fromJson(manifest.readAll()).object();
+                const QJsonObject clips = root.value(QStringLiteral("clips")).toObject();
+                for (auto it = clips.constBegin(); it != clips.constEnd(); ++it) {
+                    const QJsonArray frameNames = it.value().toObject()
+                        .value(QStringLiteral("frames")).toArray();
+                    QVector<QPixmap> clip;
+                    for (const QJsonValue &value : frameNames) {
+                        const QString name = value.toString();
+                        QPixmap pix(dir.filePath(name + QStringLiteral(".png")));
+                        if (pix.isNull() && name.startsWith(QStringLiteral("idle_"))) {
+                            const int n = name.mid(5).toInt();
+                            pix = QPixmap(dir.filePath(
+                                QStringLiteral("idle_%1.png").arg(n, 2, 10, QLatin1Char('0'))));
+                        }
+                        if (!pix.isNull()) clip.push_back(pix);
+                    }
+                    if (!clip.isEmpty()) m_clips.insert(it.key().toLower(), clip);
+                }
+            }
 
             auto loadClip = [&](const QString &key, const QString &prefix, int count) {
                 QVector<QPixmap> clip;
@@ -1116,20 +1162,52 @@ private:
         });
 
         QMenu *funMenu = menu->addMenu(QStringLiteral("互动"));
-        auto addFun = [this, funMenu](const QString &label, const QString &id) {
-            QAction *act = funMenu->addAction(label);
+        auto addTo = [this](QMenu *target, const QString &label, const QString &id) {
+            QAction *act = target->addAction(label);
             connect(act, &QAction::triggered, this, [this, id]() { triggerActivity(id); });
         };
-        addFun(QStringLiteral("散步"), QStringLiteral("walk"));
-        addFun(QStringLiteral("跑步"), QStringLiteral("run"));
-        addFun(QStringLiteral("跳舞"), QStringLiteral("dance"));
-        addFun(QStringLiteral("游泳"), QStringLiteral("swim"));
-        addFun(QStringLiteral("睡觉"), QStringLiteral("sleep"));
-        addFun(QStringLiteral("淘气"), QStringLiteral("mischief"));
-        addFun(QStringLiteral("伸懒腰"), QStringLiteral("stretch"));
-        addFun(QStringLiteral("转圈"), QStringLiteral("spin"));
+
+        QMenu *daily = funMenu->addMenu(QStringLiteral("日常"));
+        addTo(daily, QStringLiteral("散步"), QStringLiteral("walk"));
+        addTo(daily, QStringLiteral("跑步"), QStringLiteral("run"));
+        addTo(daily, QStringLiteral("跳舞"), QStringLiteral("dance"));
+        addTo(daily, QStringLiteral("游泳"), QStringLiteral("swim"));
+        addTo(daily, QStringLiteral("睡觉"), QStringLiteral("sleep"));
+        addTo(daily, QStringLiteral("伸懒腰"), QStringLiteral("stretch"));
+        addTo(daily, QStringLiteral("转圈"), QStringLiteral("spin"));
+        addTo(daily, QStringLiteral("打哈欠"), QStringLiteral("yawn"));
+
+        QMenu *mood = funMenu->addMenu(QStringLiteral("情绪"));
+        addTo(mood, QStringLiteral("打招呼"), QStringLiteral("greet"));
+        addTo(mood, QStringLiteral("开心"), QStringLiteral("happy"));
+        addTo(mood, QStringLiteral("害羞"), QStringLiteral("shy"));
+        addTo(mood, QStringLiteral("庆祝"), QStringLiteral("celebrate"));
+        addTo(mood, QStringLiteral("思考"), QStringLiteral("thinking"));
+        addTo(mood, QStringLiteral("不耐烦"), QStringLiteral("impatient"));
+        addTo(mood, QStringLiteral("松口气"), QStringLiteral("relieved"));
+        addTo(mood, QStringLiteral("失败"), QStringLiteral("failed"));
+        addTo(mood, QStringLiteral("跺脚"), QStringLiteral("stomp"));
+        addTo(mood, QStringLiteral("加油"), QStringLiteral("cheer"));
+
+        QMenu *work = funMenu->addMenu(QStringLiteral("工作"));
+        addTo(work, QStringLiteral("打板/工作"), QStringLiteral("work"));
+        addTo(work, QStringLiteral("检查"), QStringLiteral("review"));
+        addTo(work, QStringLiteral("等待"), QStringLiteral("waiting"));
+        addTo(work, QStringLiteral("搜索"), QStringLiteral("search"));
+        addTo(work, QStringLiteral("弹跳"), QStringLiteral("bounce"));
+        addTo(work, QStringLiteral("抓取"), QStringLiteral("grab"));
+        addTo(work, QStringLiteral("低电量"), QStringLiteral("token_low"));
+
+        QMenu *festival = funMenu->addMenu(QStringLiteral("节日"));
+        addTo(festival, QStringLiteral("黑猫"), QStringLiteral("black_cat"));
+        addTo(festival, QStringLiteral("幽灵布"), QStringLiteral("ghost_sheet"));
+        addTo(festival, QStringLiteral("魔方"), QStringLiteral("rubik"));
+        addTo(festival, QStringLiteral("不给糖就捣蛋"), QStringLiteral("trick_or_treat"));
+        addTo(festival, QStringLiteral("吸血鬼披风"), QStringLiteral("vampire_cape"));
+        addTo(festival, QStringLiteral("女巫咒语"), QStringLiteral("witch_spell"));
+
         funMenu->addSeparator();
-        addFun(QStringLiteral("捂眼（密码）"), QStringLiteral("cover"));
+        addTo(funMenu, QStringLiteral("捂眼（密码）"), QStringLiteral("cover"));
         QAction *kbReact = funMenu->addAction(QStringLiteral("键盘互动（不读取内容）"));
         kbReact->setCheckable(true);
         kbReact->setChecked(m_keyboardReact);
@@ -1170,7 +1248,7 @@ private:
             trayIcon = QIcon(pm);
         }
         m_tray = new QSystemTrayIcon(trayIcon, this);
-        m_tray->setToolTip(QStringLiteral("囤囤鼠 · DunDun"));
+        m_tray->setToolTip(QStringLiteral("桌宠：Comi（可米） · DunDun"));
 
         auto *menu = new QMenu(this);
         populateMenu(menu);
@@ -1201,13 +1279,14 @@ private:
         menu.exec(pos);
     }
 
-    enum Mood { Idle, Walk, Run, Dance, Swim, Sleep, Mischief, Look, Typing, CoverEyes, Stretch, Spin };
+    enum Mood { Idle, Walk, Run, Dance, Swim, Sleep, Mischief, Look, Typing, CoverEyes, Stretch, Spin, Clip };
     Mood m_mood = Idle;
     QPoint m_target;
     int m_actionTicks = 0;
     int m_nextActionTicks = 60;
     int m_walkSpeed = 4;
     bool m_keyboardReact = true;
+    QString m_clipName;
     bool m_facingLeft = false;
     qreal m_bob = 0.0;
     qreal m_tilt = 0.0;
