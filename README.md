@@ -138,6 +138,7 @@
 | [docs/16-GitHub公开仓库小白教程.md](docs/16-GitHub公开仓库小白教程.md) | 从零创建 Public 仓库（GitHub Desktop / 命令行） |
 | [docs/17-本地开发调试.md](docs/17-本地开发调试.md) | 本地构建、`dev.ps1`、调试入口、测试数据隔离 |
 | [docs/signpath-workflow.yml](docs/signpath-workflow.yml) | SignPath 批准后的签名 workflow 模板（未启用） |
+| [docs/18-AI与桌面视觉安全方案.md](docs/18-AI与桌面视觉安全方案.md) | DeepSeek、桌面视觉、微信聊天数据的安全边界与分阶段方案 |
 | [docs/11-C++扫描器.md](docs/11-C++扫描器.md) | **已编译运行的 C++ CLI `dunscan.exe`**：File ID/SHA-256/重复/空间地图 |
 | [src/cli/dunscan.cpp](src/cli/dunscan.cpp) | C++ 扫描器源码；构建脚本 [build-dunscan.ps1](build-dunscan.ps1) |
 | [skeleton/](skeleton/README.md) | C++/Qt Quick 透明桌宠骨架（Qt Quick 模块未装成功，保留作后续参考） |
