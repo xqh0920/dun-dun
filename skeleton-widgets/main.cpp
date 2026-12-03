@@ -459,11 +459,56 @@ protected:
             p.setPen(QColor("#F2C14E"));
             p.drawText(QRect(166, 20, 60, 36), Qt::AlignLeft, QStringLiteral("😜"));
         } else if (m_mood == Typing) {
-            QFont f(QStringLiteral("Segoe UI Symbol"));
-            f.setPixelSize(20);
-            p.setFont(f);
-            p.setPen(QColor("#B9A7FF"));
-            p.drawText(QRect(160, 22, 70, 30), Qt::AlignLeft, QStringLiteral("⌨ …"));
+            // 小键盘 + 两只爪子交替敲击 + 飘起的固定键帽（不映射真实按键）
+            const QRectF kb(52, 192, 136, 34);
+            p.setPen(QPen(QColor(139, 124, 255, 210), 2));
+            p.setBrush(QColor(29, 27, 42, 238));
+            p.drawRoundedRect(kb, 8, 8);
+            for (int row = 0; row < 2; ++row) {
+                for (int col = 0; col < 6; ++col) {
+                    const QRectF key(kb.left() + 8 + col * 20,
+                                     kb.top() + 6 + row * 12, 16, 8);
+                    const bool active = ((m_tick / 2 + row * 3 + col) % 6 == 0);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(active ? QColor(185, 167, 255) : QColor(210, 207, 224));
+                    p.drawRoundedRect(key, 2, 2);
+                }
+            }
+
+            const int phase = (m_tick / 2) % 2;
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor("#F2C98A"));
+            p.drawEllipse(QRectF(43, 184 - phase * 4, 18, 12));
+            p.drawEllipse(QRectF(179, 184 - (1 - phase) * 4, 18, 12));
+
+            const QStringList keys = {
+                QStringLiteral("A"), QStringLiteral("S"), QStringLiteral("D"),
+                QStringLiteral("J"), QStringLiteral("K"), QStringLiteral("L")
+            };
+            QFont kf(QStringLiteral("Consolas"));
+            kf.setPixelSize(9);
+            kf.setBold(true);
+            p.setFont(kf);
+            for (int i = 0; i < 4; ++i) {
+                const qreal y = 174 - ((m_tick * 4 + i * 13) % 54);
+                const qreal x = 64 + i * 30 + qSin((m_tick + i * 7) / 3.0) * 5;
+                const QRectF key(x, y, 16, 16);
+                p.setPen(QPen(QColor(255, 255, 255, 90), 1));
+                p.setBrush(QColor(250, 249, 255, 220));
+                p.drawRoundedRect(key, 4, 4);
+                p.setPen(QColor("#5E4DB2"));
+                p.drawText(key, Qt::AlignCenter, keys.at((i + m_tick / 4) % keys.size()));
+            }
+
+            QFont tf(QStringLiteral("Microsoft YaHei"));
+            tf.setPixelSize(10);
+            p.setFont(tf);
+            const QRectF tip(146, 14, 82, 22);
+            p.setPen(QPen(QColor(255, 255, 255, 50), 1));
+            p.setBrush(QColor(35, 33, 48, 230));
+            p.drawRoundedRect(tip, 9, 9);
+            p.setPen(QColor("#C9BEFF"));
+            p.drawText(tip, Qt::AlignCenter, QStringLiteral("噼里啪啦…"));
         } else if (m_mood == CoverEyes) {
             QFont f(QStringLiteral("Segoe UI Emoji"));
             f.setPixelSize(22);
@@ -549,7 +594,12 @@ protected:
 
             if (!m_dragMoved) {
                 m_showBubble = true;
+                m_mood = Idle;
+                m_bob = 0;
+                m_tilt = 0;
+                m_scale = 1.0;
                 update();
+                showMenu(event->globalPosition().toPoint());
                 event->accept();
                 return;
             }
@@ -847,8 +897,8 @@ private slots:
         }
 
         if (m_mood == Typing) {
-            m_tilt = qSin(m_tick * 2.2) * 1.8;
-            m_bob = qSin(m_tick * 2.2) * 1.5;
+            m_tilt = qSin(m_tick / 3.0) * 1.2;
+            m_bob = -1.5 + qSin(m_tick / 3.0) * 1.0;
             m_scale = 1.0;
             if (--m_actionTicks <= 0) goIdle();
             return;
